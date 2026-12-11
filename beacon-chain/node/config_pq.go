@@ -24,6 +24,17 @@ import (
 )
 
 func configurePQProver(cliCtx *cli.Context) error {
+	// Debug: padded proofs in place of leanVM proofs, for experiments with many nodes on one machine.
+	if size := cliCtx.Int(flags.PQDebugPaddedProofs.Name); size != 0 {
+		backend, err := pq.NewPaddedBackend(size)
+		if err != nil {
+			return errors.Wrapf(err, "--%s", flags.PQDebugPaddedProofs.Name)
+		}
+		pq.Proofs = backend
+		log.WithField("bytes", size).Warn("Debug: attestation proofs are padded signatures, not leanVM proofs")
+		return nil
+	}
+
 	threads := cliCtx.Int(flags.PQProverThreads.Name)
 	if threads < 0 {
 		return errors.New("pq-prover-threads must not be negative")

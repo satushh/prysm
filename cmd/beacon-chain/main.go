@@ -157,6 +157,7 @@ var appFlags = []cli.Flag{
 	genesis.BeaconAPIURL,
 	flags.SlasherDirFlag,
 	flags.PQProverThreads,
+	flags.PQDebugPaddedProofs,
 	flags.PQMeasurement,
 	flags.PQTimingOutput,
 	flags.TelemetryEvents,

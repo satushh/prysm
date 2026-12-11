@@ -366,6 +366,12 @@ var (
 		Name:  "pq-prover-threads",
 		Usage: "Threads of the leanVM prover that builds attestation proofs on a PQ network. Zero means one per physical core.",
 	}
+	// PQDebugPaddedProofs replaces the leanVM prover with padded proofs of that many bytes, for experiments.
+	PQDebugPaddedProofs = &cli.IntFlag{
+		Name:   "pq-debug-padded-proofs",
+		Usage:  "Debug only. Attestation proofs are the signatures padded to that many bytes, in place of leanVM proofs. Every beacon node of the network must use the same value.",
+		Hidden: true,
+	}
 	PQMeasurement = &cli.BoolFlag{
 		Name:  "pq-measurement",
 		Usage: "Runs PQ timing experiments on a beacon node with no validators. It joins every attestation subnet, proves one committee and merges one block proof every three slots from live gossip, and never publishes the result.",
