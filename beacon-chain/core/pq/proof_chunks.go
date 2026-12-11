@@ -34,9 +34,14 @@ var (
 // ComputeProofChunks splits a proof into TotalProofChunks contiguous chunks, without padding.
 // The last non-empty chunk can be shorter than the others, and trailing chunks can be empty.
 // The chunks alias proof.
+// With the erasure coding of SetProofChunkCoding, it returns the coded chunks of the proof instead, which do not alias it.
 //
 // Spec: compute_proof_chunks
 func ComputeProofChunks(proof []byte) [][]byte {
+	if k := CodedDataChunks(); k != 0 {
+		return computeCodedProofChunks(proof, k)
+	}
+
 	chunkSize := (len(proof) + TotalProofChunks - 1) / TotalProofChunks
 	chunks := make([][]byte, TotalProofChunks)
 	for i := range chunks {
@@ -89,8 +94,13 @@ func VerifyProofChunk(chunk *ethpb.ProofChunk, proofChunksRoot [32]byte) error {
 		return fmt.Errorf("verify proof chunk: %w", err)
 	}
 
-	if len(chunk.Chunk) > MaxProofChunkSize {
-		return fmt.Errorf("chunk %d of %d bytes, limit %d: %w", index, len(chunk.Chunk), MaxProofChunkSize, ErrInvalidChunk)
+	if limit := ProofChunkSizeLimit(); len(chunk.Chunk) > limit {
+		return fmt.Errorf("chunk %d of %d bytes, limit %d: %w", index, len(chunk.Chunk), limit, ErrInvalidChunk)
+	}
+
+	// A coded chunk is never empty: an empty one would read as a missing chunk when the proof is rebuilt.
+	if CodedDataChunks() != 0 && len(chunk.Chunk) == 0 {
+		return fmt.Errorf("empty coded chunk %d: %w", index, ErrInvalidChunk)
 	}
 
 	if len(chunk.ChunkInclusionProof) != ProofChunkInclusionProofDepth {
@@ -137,7 +147,13 @@ func ProofChunkIndex(chunk *ethpb.ProofChunk) (int, error) {
 // ReconstructProof concatenates the chunks of a proof in index order,
 // and checks that the result splits back into the same chunks, which match proofChunksRoot.
 // The check rejects chunks that the aggregator did not split as ComputeProofChunks does.
+// With the erasure coding of SetProofChunkCoding, it rebuilds the proof as ReconstructCodedProof does.
 func ReconstructProof(chunks [][]byte, proofChunksRoot [32]byte) ([]byte, error) {
+	if CodedDataChunks() != 0 {
+		proof, _, err := ReconstructCodedProof(chunks, proofChunksRoot)
+		return proof, err
+	}
+
 	if len(chunks) != TotalProofChunks {
 		return nil, fmt.Errorf("reconstruct proof from %d chunks, want %d: %w", len(chunks), TotalProofChunks, ErrInvalidChunk)
 	}

@@ -163,9 +163,12 @@ message SignedAggregateHeaderPQ {
 //     chunk_inclusion_proof: Vector[Bytes32, PROOF_CHUNK_INCLUSION_PROOF_DEPTH]
 //
 // index is a uint8, written as one byte: it serializes and hashes as a uint8.
+//
+// The limit of chunk is above MAX_PROOF_CHUNK_SIZE for the erasure coded chunks of --woof-ec, which are larger:
+// pq.VerifyProofChunk enforces the limit of the chunks in use. A ProofChunk is never hashed.
 message ProofChunk {
   bytes index = 1 [ (ethereum.eth.ext.ssz_size) = "1" ];
-  bytes chunk = 2 [ (ethereum.eth.ext.ssz_max) = "16384" ];
+  bytes chunk = 2 [ (ethereum.eth.ext.ssz_max) = "131072" ];
   repeated bytes chunk_inclusion_proof = 3
       [ (ethereum.eth.ext.ssz_size) = "6,32" ];
 }

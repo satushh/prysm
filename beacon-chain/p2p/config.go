@@ -27,6 +27,10 @@ const (
 // to initialize the p2p service.
 type Config struct {
 	PartialDataColumns    bool
+	WoofWithholdChunks    bool   // Debug: the WOOF engine withholds the proof chunks of the aggregates of other nodes.
+	WoofWithholdFromSlot  uint64 // Slot from which WoofWithholdChunks applies.
+	WoofRequestSurplus    int    // Proof chunks the WOOF engine requests beyond those it needs, with erasure coding.
+	WoofMaxRequests       int    // MAX_REQUESTS_PER_PEER of the WOOF engine, 0 for its default.
 	NoDiscovery           bool
 	EnableUPnP            bool
 	StaticPeerID          bool

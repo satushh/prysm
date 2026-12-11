@@ -8,6 +8,7 @@ import (
 	"crypto/ecdsa"
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/OffchainLabs/prysm/v7/async"
@@ -103,6 +104,7 @@ type Service struct {
 	waggle                   *waggleTransport // go-waggle, which carries the EIP-8529 aggregates.
 	woof                     *woof.Engine     // Dissemination of the EIP-8529 aggregates over Waggle.
 	woofBackend              *woofBackend     // Backend of woof, forwarding to the registered AggregateBackend.
+	woofWithholdFrom         atomic.Int64     // Debug: time from which the node withholds proof chunks, in Unix nanoseconds. Zero before it is known.
 }
 
 type custodyInfo struct {
@@ -226,6 +228,7 @@ func (s *Service) Start() {
 	// Waits until the state is initialized via an event feed.
 	// Used for fork-related data when connecting peers.
 	s.awaitStateInitialized()
+	s.scheduleChunkWithholding()
 	s.setAllForkDigests()
 	s.isPreGenesis = false
 

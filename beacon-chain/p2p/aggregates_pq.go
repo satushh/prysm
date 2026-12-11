@@ -11,6 +11,7 @@ import (
 	"github.com/OffchainLabs/prysm/v7/consensus-types/primitives"
 	pqtel "github.com/OffchainLabs/prysm/v7/monitoring/telemetry/pq"
 	ethpb "github.com/OffchainLabs/prysm/v7/proto/prysm/v1alpha1"
+	"github.com/OffchainLabs/prysm/v7/time/slots"
 	"github.com/libp2p/go-libp2p/core/peer"
 )
 
@@ -36,9 +37,39 @@ func (s *Service) startAggregateDissemination() error {
 	s.waggle = transport
 	s.woofBackend = &woofBackend{s: s}
 	cfg := woof.DefaultConfig()
+	cfg.RequestSurplus = s.cfg.WoofRequestSurplus
+	if s.cfg.WoofMaxRequests > 0 {
+		cfg.MaxRequestsPerPeer = s.cfg.WoofMaxRequests
+	}
+
+	// Debug: the node withholds chunks from the start of a slot, which is known once the chain has a genesis time.
+	if s.cfg.WoofWithholdChunks {
+		cfg.WithholdChunks = func() bool {
+			from := s.woofWithholdFrom.Load()
+			return from != 0 && time.Now().UnixNano() >= from
+		}
+	}
+
 	pqtel.DeclareWaggle(cfg.PushPhase, cfg.RequestDelay)
 	s.woof = woof.New(cfg, transport, s.woofBackend)
 	return nil
+}
+
+// scheduleChunkWithholding sets the time from which the node withholds chunks, with the debug mode on.
+// It is called once the genesis time is known.
+func (s *Service) scheduleChunkWithholding() {
+	if !s.cfg.WoofWithholdChunks {
+		return
+	}
+
+	start, err := slots.StartTime(s.genesisTime, primitives.Slot(s.cfg.WoofWithholdFromSlot))
+	if err != nil {
+		log.WithError(err).Error("Could not schedule the withholding of proof chunks")
+		return
+	}
+
+	s.woofWithholdFrom.Store(start.UnixNano())
+	log.WithField("fromSlot", s.cfg.WoofWithholdFromSlot).Warn("Debug: withholding the proof chunks of the aggregates of other nodes")
 }
 
 // stopAggregateDissemination stops the WOOF engine and go-waggle.

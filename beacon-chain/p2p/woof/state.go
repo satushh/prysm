@@ -80,6 +80,11 @@ func (s chunkSet) with(i int) chunkSet {
 	return s | 1<<i
 }
 
+// count returns the number of chunks of s.
+func (s chunkSet) count() int {
+	return bits.OnesCount64(uint64(s))
+}
+
 // indices returns the chunks of s, in increasing order.
 func (s chunkSet) indices() []int {
 	indices := make([]int, 0, bits.OnesCount64(uint64(s)))
@@ -144,7 +149,7 @@ func (a *aggregate) chunkSize() int {
 	}
 
 	if size == 0 {
-		return pq.MaxProofChunkSize
+		return pq.ProofChunkSizeLimit()
 	}
 
 	return size

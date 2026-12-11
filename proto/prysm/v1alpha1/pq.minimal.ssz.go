@@ -3701,7 +3701,7 @@ func (c *ProofChunk) MarshalSSZTo(dst []byte) ([]byte, error) {
 	}
 
 	// Field 1: Chunk
-	if len(c.Chunk) > 16384 {
+	if len(c.Chunk) > 131072 {
 		return nil, ssz.ErrListTooBig
 	}
 	dst = append(dst, c.Chunk...)
@@ -3770,13 +3770,13 @@ func (c *ProofChunk) HashTreeRootWith(hh *ssz.Hasher) (err error) {
 	// Field 1: Chunk
 
 	{
-		if len(c.Chunk) > 16384 {
+		if len(c.Chunk) > 131072 {
 			return ssz.ErrBytesLength
 		}
 		subIndx := hh.Index()
 		hh.AppendBytes32(c.Chunk)
 		numItems := uint64(len(c.Chunk))
-		hh.MerkleizeWithMixin(subIndx, numItems, (16384*1+31)/32)
+		hh.MerkleizeWithMixin(subIndx, numItems, (131072*1+31)/32)
 	}
 
 	// Field 2: ChunkInclusionProof

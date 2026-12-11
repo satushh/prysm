@@ -23,6 +23,16 @@ const (
 // Spec: max_compressed_len(max_piece_length) + 1024
 var MaxMessageSize = snappy.MaxEncodedLen(maxPieceLength) + 1024
 
+// pieceLengthLimit returns max_piece_length: maxPieceLength, or more with erasure coding, whose chunks are larger.
+func pieceLengthLimit() int {
+	return maxPieceLength - pq.MaxProofChunkSize + pq.ProofChunkSizeLimit()
+}
+
+// messageSizeLimit returns the maximum size of a Waggle message on the topic: MaxMessageSize, or more with erasure coding.
+func messageSizeLimit() int {
+	return snappy.MaxEncodedLen(pieceLengthLimit()) + 1024
+}
+
 // message is a decoded Waggle message of the topic.
 type message struct {
 	key      aggregateKey              // Serialized AggregateID, the key of the aggregate.
@@ -33,8 +43,8 @@ type message struct {
 
 // decodeMessage decodes msg. Errors wrap ErrReject: the message is malformed.
 func decodeMessage(msg *wagglepb.ObjectPieces) (*message, error) {
-	if size := proto.Size(msg); size > MaxMessageSize {
-		return nil, fmt.Errorf("%w: message of %d bytes, max %d", ErrReject, size, MaxMessageSize)
+	if size, limit := proto.Size(msg), messageSizeLimit(); size > limit {
+		return nil, fmt.Errorf("%w: message of %d bytes, max %d", ErrReject, size, limit)
 	}
 
 	if len(msg.ObjectID) != aggregateIDSize {
@@ -74,8 +84,8 @@ func decodePiece(compressed []byte) (*ethpb.AggregatePiece, error) {
 		return nil, fmt.Errorf("%w: snappy header: %w", ErrReject, err)
 	}
 
-	if length > maxPieceLength {
-		return nil, fmt.Errorf("%w: piece of %d bytes, limit %d", ErrReject, length, maxPieceLength)
+	if limit := pieceLengthLimit(); length > limit {
+		return nil, fmt.Errorf("%w: piece of %d bytes, limit %d", ErrReject, length, limit)
 	}
 
 	if len(compressed) > snappy.MaxEncodedLen(length) {
@@ -94,6 +104,11 @@ func decodePiece(compressed []byte) (*ethpb.AggregatePiece, error) {
 
 	if piece.Chunk == nil {
 		return nil, fmt.Errorf("%w: aggregate piece without a chunk", ErrReject)
+	}
+
+	// The SSZ limit of a chunk is the one of erasure coded chunks: the limit of the chunks in use is checked here.
+	if limit := pq.ProofChunkSizeLimit(); len(piece.Chunk.Chunk) > limit {
+		return nil, fmt.Errorf("%w: chunk of %d bytes, limit %d", ErrReject, len(piece.Chunk.Chunk), limit)
 	}
 
 	return piece, nil

@@ -380,6 +380,30 @@ var (
 			"The exporter is configured with the standard OTEL_EXPORTER_OTLP_LOGS_* variables, over grpc by default or http/protobuf, " +
 			"and OTEL_RESOURCE_ATTRIBUTES must set eth.node.id.",
 	}
+	// WoofECRequestSurplus is the number of chunks a node requests beyond those it needs, with --woof-ec.
+	WoofECRequestSurplus = &cli.IntFlag{
+		Name:   "woof-ec-request-surplus",
+		Usage:  "With --woof-ec, proof chunks requested beyond those the node still needs to rebuild a proof.",
+		Hidden: true,
+	}
+	// WoofMaxRequestsPerPeer overrides MAX_REQUESTS_PER_PEER of the WOOF engine, for experiments.
+	WoofMaxRequestsPerPeer = &cli.IntFlag{
+		Name:   "woof-max-requests-per-peer",
+		Usage:  "Overrides the proof chunks of an aggregate requested from a peer at a time. Zero keeps the default.",
+		Hidden: true,
+	}
+	// WoofDebugWithholdChunks makes the node withhold the proof chunks of the aggregates of other nodes, for experiments.
+	WoofDebugWithholdChunks = &cli.BoolFlag{
+		Name:   "woof-debug-withhold-chunks",
+		Usage:  "Debug only. The node announces and requests proof chunks, but never sends those of the aggregates of other nodes.",
+		Hidden: true,
+	}
+	// WoofDebugWithholdFromSlot is the slot from which WoofDebugWithholdChunks applies.
+	WoofDebugWithholdFromSlot = &cli.Uint64Flag{
+		Name:   "woof-debug-withhold-from-slot",
+		Usage:  "Debug only. Slot from which --woof-debug-withhold-chunks applies.",
+		Hidden: true,
+	}
 	// SlasherDirFlag defines a path on disk where the slasher database is stored.
 	SlasherDirFlag = &cli.StringFlag{
 		Name:  "slasher-datadir",

@@ -31,6 +31,11 @@ var (
 		Help:    "Time to verify an attestation proof, by where the proof came from.",
 		Buckets: proofDurationBuckets,
 	}, []string{"source"})
+	chunkCodingDuration = promauto.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "pq_proof_chunk_coding_duration_seconds",
+		Help:    "CPU time to erasure code the chunks of a proof (encode), or to decode a proof from its coded chunks (decode).",
+		Buckets: []float64{0.00005, 0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25},
+	}, []string{"op"})
 )
 
 func verifyProof(source string, statements []Statement, proof []byte) error {

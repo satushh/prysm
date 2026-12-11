@@ -5,12 +5,14 @@ import (
 	"slices"
 	"time"
 
+	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/pq"
 	ethpb "github.com/OffchainLabs/prysm/v7/proto/prysm/v1alpha1"
 	"github.com/libp2p/go-libp2p/core/peer"
 )
 
 // addChunk keeps the valid chunk of index, pushes it, and schedules its announcement.
-// Once the node holds every chunk, it rebuilds the aggregate.
+// Once the node holds every chunk, it rebuilds the aggregate. With erasure coding, it rebuilds it
+// once it holds as many chunks as the coding has data chunks.
 //
 // Spec: Dissemination
 func (e *Engine) addChunk(agg *aggregate, index int, chunk *ethpb.ProofChunk) {
@@ -21,7 +23,8 @@ func (e *Engine) addChunk(agg *aggregate, index int, chunk *ethpb.ProofChunk) {
 
 	agg.chunks[index] = chunk
 	agg.have = agg.have.with(index)
-	agg.tracker.Retained(index, now, agg.have == allChunks)
+	ready := agg.have.count() >= pq.RequiredProofChunks()
+	agg.tracker.Retained(index, now, ready)
 	for _, ps := range agg.peers {
 		delete(ps.requests, index)
 	}
@@ -32,21 +35,23 @@ func (e *Engine) addChunk(agg *aggregate, index int, chunk *ethpb.ProofChunk) {
 
 	e.push(agg, index, now)
 
-	if agg.have == allChunks && !agg.done {
+	if ready && !agg.done {
 		e.complete(agg)
 	}
 }
 
 // push sends the chunk of index to PushPeers peers not known to hold it, those pushed the fewest chunks first.
 // Pushes stop PushPhase after the first chunk became valid, except for the aggregator.
+// With erasure coding, a peer known to hold the chunks that rebuild the proof is not pushed more.
 func (e *Engine) push(agg *aggregate, index int, now time.Time) {
-	if agg.invalid || (!agg.own && now.Sub(agg.firstAt) >= e.cfg.PushPhase) {
+	if agg.invalid || (!agg.own && now.Sub(agg.firstAt) >= e.cfg.PushPhase) || e.withholds(agg) {
 		return
 	}
 
+	required := pq.RequiredProofChunks()
 	candidates := make([]peer.ID, 0)
 	for _, p := range e.transport.Peers(agg.topic) {
-		if ps := agg.peers[p]; ps == nil || !ps.holds.has(index) {
+		if ps := agg.peers[p]; ps == nil || (!ps.holds.has(index) && ps.holds.count() < required) {
 			candidates = append(candidates, p)
 		}
 	}
@@ -80,7 +85,7 @@ func pushedCount(agg *aggregate, p peer.ID) int {
 
 // serve sends peer p the requested chunks the node holds and did not send p before.
 func (e *Engine) serve(agg *aggregate, p peer.ID, ps *peerState, request chunkSet) {
-	if agg.invalid {
+	if agg.invalid || e.withholds(agg) {
 		return
 	}
 
@@ -91,11 +96,13 @@ func (e *Engine) serve(agg *aggregate, p peer.ID, ps *peerState, request chunkSe
 
 // announce sends the have of the node to each peer it changed for since the node last told it.
 // It skips peers known to hold every chunk, as they have nothing left to request or push.
+// With erasure coding, these are the peers known to hold the chunks that rebuild the proof.
 func (e *Engine) announce(agg *aggregate) {
 	agg.announce = time.Time{}
+	required := pq.RequiredProofChunks()
 	for _, p := range e.transport.Peers(agg.topic) {
 		ps := agg.peer(p)
-		if ps.told != agg.have && ps.holds != allChunks {
+		if ps.told != agg.have && ps.holds.count() < required {
 			e.sendMetadata(agg, p, ps, 0)
 		}
 	}
@@ -103,6 +110,7 @@ func (e *Engine) announce(agg *aggregate) {
 
 // request asks peers for the missing chunks they announced, the rarest first, with at most MaxRequestsPerPeer
 // requests outstanding per peer. A request not served in time is retried, from another peer if one announced the chunk.
+// With erasure coding, it only asks for the chunks the node still needs to rebuild the proof, and RequestSurplus more.
 func (e *Engine) request(agg *aggregate, now time.Time) {
 	if agg.done || agg.invalid || now.Sub(agg.trackedAt) < e.cfg.RequestDelay {
 		return
@@ -113,13 +121,24 @@ func (e *Engine) request(agg *aggregate, now time.Time) {
 			if now.After(deadline) {
 				delete(ps.requests, index)
 				ps.timedOut = ps.timedOut.with(index)
+				requestTimeouts.Inc()
 			}
 		}
 	}
 
-	missing := allChunks &^ agg.have &^ agg.requested()
+	requested := agg.requested()
+	missing := allChunks &^ agg.have &^ requested
 	if missing == 0 {
 		return
+	}
+
+	// Requests the node can still make: every missing chunk, or with erasure coding those that rebuild the proof.
+	budget := missing.count()
+	if k := pq.CodedDataChunks(); k != 0 {
+		budget = min(budget, k+e.cfg.RequestSurplus-agg.have.count()-requested.count())
+		if budget <= 0 {
+			return
+		}
 	}
 
 	peers := make([]peer.ID, 0, len(agg.peers))
@@ -145,9 +164,14 @@ func (e *Engine) request(agg *aggregate, now time.Time) {
 	deadline := now.Add(e.cfg.RequestTimeout + time.Duration(agg.chunkSize())*e.cfg.RequestTimeoutPerByte)
 	requests := make(map[peer.ID]chunkSet)
 	for _, index := range chunks {
+		if budget == 0 {
+			break
+		}
+
 		if p, ok := e.requestPeer(agg, peers, index); ok {
 			agg.peers[p].requests[index] = deadline
 			requests[p] = requests[p].with(index)
+			budget--
 		}
 	}
 
@@ -215,6 +239,7 @@ func (e *Engine) sendChunk(agg *aggregate, p peer.ID, ps *peerState, index int) 
 		return false
 	}
 
+	countSent(kindChunk, msg)
 	ps.sent = ps.sent.with(index)
 	ps.holds = ps.holds.with(index)
 	ps.hasHeader = true
@@ -235,6 +260,12 @@ func (e *Engine) sendMetadata(agg *aggregate, p peer.ID, ps *peerState, request 
 		return false
 	}
 
+	kind := kindAnnounce
+	if request != 0 {
+		kind = kindRequest
+	}
+
+	countSent(kind, msg)
 	ps.told = agg.have
 	return true
 }

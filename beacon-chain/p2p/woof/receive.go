@@ -41,6 +41,8 @@ func (e *Engine) receive(topic string, from peer.ID, raw *wagglepb.ObjectPieces)
 		return err
 	}
 
+	countReceived(msg, raw)
+
 	if msg.metadata == nil && msg.piece == nil {
 		return fmt.Errorf("%w: message without metadata nor piece", ErrIgnore)
 	}
@@ -190,9 +192,16 @@ func (e *Engine) receiveChunk(agg *aggregate, ps *peerState, index int, chunk *e
 	ps.holds = ps.holds.with(index)
 	ps.hasHeader = true
 	if agg.have.has(index) {
+		chunksReceived.WithLabelValues(chunkDuplicate).Inc()
 		return
 	}
 
+	result := chunkKept
+	if agg.done {
+		result = chunkSurplus
+	}
+
+	chunksReceived.WithLabelValues(result).Inc()
 	e.addChunk(agg, index, chunk)
 }
 

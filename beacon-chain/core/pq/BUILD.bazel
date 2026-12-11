@@ -11,6 +11,7 @@ go_library(
         "metrics.go",
         "proof.go",
         "proof_chunks.go",
+        "proof_chunks_coding.go",
         "proof_leanvm.go",
         "ptc.go",
         "randao.go",
@@ -31,6 +32,7 @@ go_library(
         "//time/slots:go_default_library",
         "//validator/db/signingprotection:go_default_library",
         "//validator/xmsssigner:go_default_library",
+        "@com_github_klauspost_reedsolomon//:go_default_library",
         "@com_github_pkg_errors//:go_default_library",
         "@com_github_prometheus_client_golang//prometheus:go_default_library",
         "@com_github_prometheus_client_golang//prometheus/promauto:go_default_library",
@@ -43,6 +45,7 @@ go_test(
     name = "go_default_test",
     srcs = [
         "aggregate_test.go",
+        "proof_chunks_coding_test.go",
         "proof_chunks_mainnet_test.go",
         "proof_chunks_test.go",
         "xmss_test.go",

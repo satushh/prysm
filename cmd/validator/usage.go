@@ -129,6 +129,8 @@ var appHelpFlagGroups = []flagGroup{
 			flags.XMSSKeysDirFlag,
 			flags.XMSSSecretsDirFlag,
 			flags.InitSigningProtectionFlag,
+			cmd.WoofECFlag,
+			cmd.WoofECDataChunksFlag,
 			flags.GraffitiFlag,
 			flags.GraffitiFileFlag,
 		},

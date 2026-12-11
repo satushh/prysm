@@ -50,6 +50,8 @@ type (
 		RequestTimeout        time.Duration // REQUEST_TIMEOUT: time after which a requested chunk can be requested again.
 		RequestTimeoutPerByte time.Duration // REQUEST_TIMEOUT_PER_BYTE: time added to RequestTimeout per byte of the chunk.
 		TickInterval          time.Duration // Period of the timers of the engine: announcements, requests, expiry.
+		RequestSurplus        int           // Erasure coding only: chunks requested beyond those the node still needs to rebuild the proof.
+		WithholdChunks        func() bool   // Debug: while it returns true, the node announces and requests chunks, but never sends those of the aggregates of other nodes.
 	}
 
 	// Transport sends Waggle messages, over a topic of go-waggle in production.
@@ -266,6 +268,7 @@ func (e *Engine) publish(topic string, signed *ethpb.SignedAggregateAttestationA
 	agg := e.track(key, id, topic)
 	agg.own = true
 	agg.done = true
+	aggregateEvents.WithLabelValues(aggregatePublished).Inc()
 
 	chunks, root := pq.ComputeProofChunkMessages(signed.Message.Proof)
 	e.holdHeader(agg, header, root)
@@ -371,22 +374,40 @@ func (e *Engine) peerUnsubscribed(topic string, p peer.ID) {
 	}
 }
 
-// complete rebuilds the proof of agg, which has every chunk, and hands over the aggregate.
+// complete rebuilds the proof of agg, which has the chunks that rebuild it, and hands over the aggregate.
+// Without erasure coding, these are every chunk. With it, the proof is rebuilt from the chunks held, and the node
+// keeps the chunks it misses once the aggregate is validated.
 func (e *Engine) complete(agg *aggregate) {
 	agg.done = true
 
 	chunks := make([][]byte, pq.TotalProofChunks)
 	for i, chunk := range agg.chunks {
-		chunks[i] = chunk.Chunk
+		if chunk != nil {
+			chunks[i] = chunk.Chunk
+		}
 	}
 
-	proof, err := pq.ReconstructProof(chunks, agg.root)
+	var (
+		proof []byte
+		coded []*ethpb.ProofChunk
+		err   error
+	)
+
+	if pq.CodedDataChunks() != 0 {
+		proof, coded, err = pq.ReconstructCodedProof(chunks, agg.root)
+	} else {
+		proof, err = pq.ReconstructProof(chunks, agg.root)
+	}
+
 	if err != nil {
 		log.WithError(err).WithField("slot", agg.id.Slot).WithField("aggregator", agg.id.AggregatorIndex).Debug("Invalid aggregate proof")
 		agg.invalid = true
 		agg.tracker.Failed()
+		aggregateEvents.WithLabelValues(aggregateInvalid).Inc()
 		return
 	}
+
+	aggregateEvents.WithLabelValues(aggregateRebuilt).Inc()
 
 	header := agg.header.Message
 	rebuilt := &Aggregate{
@@ -411,13 +432,48 @@ func (e *Engine) complete(agg *aggregate) {
 		defer e.wg.Done()
 
 		err := e.backend.ProcessAggregate(e.ctx, rebuilt)
-		if err == nil {
+		if err != nil {
+			log.WithError(err).WithField("slot", agg.id.Slot).WithField("aggregator", agg.id.AggregatorIndex).Debug("Aggregate failed validation")
+		}
+
+		if errors.Is(err, ErrReject) {
+			e.queue(func() { agg.invalid = true })
 			return
 		}
 
-		log.WithError(err).WithField("slot", agg.id.Slot).WithField("aggregator", agg.id.AggregatorIndex).Debug("Aggregate failed validation")
-		if errors.Is(err, ErrReject) {
-			e.queue(func() { agg.invalid = true })
+		// Erasure coding: the aggregate is valid, or ignored as one received in full would be.
+		// The node now holds every chunk of it, as it would without coding.
+		if coded != nil {
+			e.queue(func() { e.holdChunks(agg, coded) })
 		}
 	}()
+}
+
+// holdChunks keeps the chunks of agg that the node did not receive, which it computed from the rebuilt proof,
+// and schedules their announcement. The node serves them on request, and does not push them.
+func (e *Engine) holdChunks(agg *aggregate, chunks []*ethpb.ProofChunk) {
+	if e.aggregates[agg.key] != agg || agg.invalid || agg.have == allChunks {
+		return
+	}
+
+	for i, chunk := range chunks {
+		if agg.chunks[i] == nil {
+			agg.chunks[i] = chunk
+		}
+	}
+
+	agg.have = allChunks
+	for _, ps := range agg.peers {
+		clear(ps.requests)
+	}
+
+	if agg.announce.IsZero() {
+		agg.announce = time.Now().Add(e.cfg.AnnounceInterval)
+	}
+}
+
+// withholds returns whether the node withholds the chunks of agg: the debug mode of Config.WithholdChunks,
+// which spares the aggregates of the node.
+func (e *Engine) withholds(agg *aggregate) bool {
+	return e.cfg.WithholdChunks != nil && !agg.own && e.cfg.WithholdChunks()
 }

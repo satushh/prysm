@@ -36,6 +36,22 @@ func configurePQProver(cliCtx *cli.Context) error {
 	return nil
 }
 
+// The validator client signs the root of the chunks, so it takes the same flags.
+func configureProofChunkCoding(cliCtx *cli.Context) error {
+	if !cliCtx.Bool(cmd.WoofECFlag.Name) {
+		return nil
+	}
+	dataChunks := cliCtx.Int(cmd.WoofECDataChunksFlag.Name)
+	if dataChunks == 0 {
+		return errors.Errorf("--%s must not be zero", cmd.WoofECDataChunksFlag.Name)
+	}
+	if err := pq.SetProofChunkCoding(dataChunks); err != nil {
+		return errors.Wrapf(err, "--%s", cmd.WoofECDataChunksFlag.Name)
+	}
+	log.WithField("dataChunks", dataChunks).Warn("Erasure coding the proof chunks of aggregates, as every beacon node and validator client of the network must")
+	return nil
+}
+
 func (b *BeaconNode) registerPQTimingService() error {
 	measure := b.cliCtx.Bool(flags.PQMeasurement.Name)
 	output := b.cliCtx.String(flags.PQTimingOutput.Name)

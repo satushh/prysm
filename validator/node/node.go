@@ -94,6 +94,10 @@ func NewValidatorClient(cliCtx *cli.Context) (*ValidatorClient, error) {
 		}
 	}
 
+	if err := configureProofChunkCoding(cliCtx); err != nil {
+		return nil, err
+	}
+
 	xmssKeymanager, err := newXMSSKeymanager(cliCtx)
 	if err != nil {
 		return nil, fmt.Errorf("load the XMSS keystores: %w", err)

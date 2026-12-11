@@ -284,6 +284,19 @@ var (
 		Usage:   "Target file path for outputting a generated JWT secret to be used for JSON-RPC authentication",
 		Aliases: []string{"o"},
 	}
+	// WoofECFlag erasure codes the proof chunks of EIP-8529 aggregates. The beacon node and the validator client both
+	// take it: the validator client signs the root of the chunks.
+	WoofECFlag = &cli.BoolFlag{
+		Name: "woof-ec",
+		Usage: "(Experimental) PQ fork only. Erasure codes the proof chunks of aggregates, so that --woof-ec-data-chunks of the 64 chunks rebuild a proof. " +
+			"It changes the proof chunks root that aggregators sign: set it on every beacon node and validator client of the network, or on none.",
+	}
+	// WoofECDataChunksFlag is the number of data chunks of the erasure coding of WoofECFlag.
+	WoofECDataChunksFlag = &cli.IntFlag{
+		Name:  "woof-ec-data-chunks",
+		Usage: "(Experimental) Data chunks of --woof-ec, out of the 64 chunks of a proof, from 16 to 63. The same on every beacon node and validator client of the network.",
+		Value: 32,
+	}
 )
 
 // LoadFlagsFromConfig sets flags values from config file if ConfigFileFlag is set.

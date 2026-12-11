@@ -357,6 +357,9 @@ func configureBeacon(cliCtx *cli.Context) error {
 	if err := configurePQProver(cliCtx); err != nil {
 		return err
 	}
+	if err := configureProofChunkCoding(cliCtx); err != nil {
+		return err
+	}
 	if err := configureExecutionSetting(cliCtx); err != nil {
 		return errors.Wrap(err, "could not configure execution setting")
 	}
@@ -761,6 +764,10 @@ func (b *BeaconNode) registerP2P(cliCtx *cli.Context) error {
 		StateGen:              b.stateGen,
 		ClockWaiter:           b.ClockWaiter,
 		PartialDataColumns:    !b.cliCtx.Bool(flags.DisablePartialDataColumns.Name),
+		WoofRequestSurplus:    cliCtx.Int(flags.WoofECRequestSurplus.Name),
+		WoofMaxRequests:       cliCtx.Int(flags.WoofMaxRequestsPerPeer.Name),
+		WoofWithholdChunks:    cliCtx.Bool(flags.WoofDebugWithholdChunks.Name),
+		WoofWithholdFromSlot:  cliCtx.Uint64(flags.WoofDebugWithholdFromSlot.Name),
 	})
 	if err != nil {
 		return err
