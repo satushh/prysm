@@ -42,6 +42,16 @@ func (s *Service) startAggregateDissemination() error {
 		cfg.MaxRequestsPerPeer = s.cfg.WoofMaxRequests
 	}
 
+	// Experiments: the announce cap of the EIP, and the push profile on this branch.
+	cfg.AnnouncePeers = s.cfg.WoofAnnouncePeers
+	if s.cfg.WoofPushPhase > 0 {
+		cfg.PushPhase = s.cfg.WoofPushPhase
+	}
+
+	if s.cfg.WoofRequestDelay > 0 {
+		cfg.RequestDelay = s.cfg.WoofRequestDelay
+	}
+
 	// Debug: the node withholds chunks from the start of a slot, which is known once the chain has a genesis time.
 	if s.cfg.WoofWithholdChunks {
 		cfg.WithholdChunks = func() bool {

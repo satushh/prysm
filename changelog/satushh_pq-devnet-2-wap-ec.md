@@ -5,4 +5,4 @@
 
 ### Ignored
 
-- Add the `ec-experiment` harness and report, and the hidden debug flags it uses (`--woof-debug-withhold-chunks`, `--woof-debug-withhold-from-slot`, `--woof-ec-request-surplus`, `--woof-max-requests-per-peer`).
+- Add the `ec-experiment` harness and report, and the hidden debug flags it uses (`--woof-debug-withhold-chunks`, `--woof-debug-withhold-from-slot`, `--woof-ec-request-surplus`, `--woof-max-requests-per-peer`, `--woof-announce-peers`, `--woof-push-phase`, `--woof-request-delay`).

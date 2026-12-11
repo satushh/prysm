@@ -766,6 +766,9 @@ func (b *BeaconNode) registerP2P(cliCtx *cli.Context) error {
 		PartialDataColumns:    !b.cliCtx.Bool(flags.DisablePartialDataColumns.Name),
 		WoofRequestSurplus:    cliCtx.Int(flags.WoofECRequestSurplus.Name),
 		WoofMaxRequests:       cliCtx.Int(flags.WoofMaxRequestsPerPeer.Name),
+		WoofAnnouncePeers:     cliCtx.Int(flags.WoofAnnouncePeers.Name),
+		WoofPushPhase:         cliCtx.Duration(flags.WoofPushPhase.Name),
+		WoofRequestDelay:      cliCtx.Duration(flags.WoofRequestDelay.Name),
 		WoofWithholdChunks:    cliCtx.Bool(flags.WoofDebugWithholdChunks.Name),
 		WoofWithholdFromSlot:  cliCtx.Uint64(flags.WoofDebugWithholdFromSlot.Name),
 	})

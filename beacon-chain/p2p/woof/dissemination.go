@@ -3,6 +3,7 @@ package woof
 import (
 	"math/rand/v2"
 	"slices"
+	"sort"
 	"time"
 
 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/pq"
@@ -97,13 +98,55 @@ func (e *Engine) serve(agg *aggregate, p peer.ID, ps *peerState, request chunkSe
 // announce sends the have of the node to each peer it changed for since the node last told it.
 // It skips peers known to hold every chunk, as they have nothing left to request or push.
 // With erasure coding, these are the peers known to hold the chunks that rebuild the proof.
-func (e *Engine) announce(agg *aggregate) {
+// With AnnouncePeers set, it tells that many peers at most, and leaves the others to the next rounds.
+//
+// Spec: Dissemination, Announce
+func (e *Engine) announce(agg *aggregate, now time.Time) {
 	agg.announce = time.Time{}
 	required := pq.RequiredProofChunks()
-	for _, p := range e.transport.Peers(agg.topic) {
+	peers := e.transport.Peers(agg.topic)
+	if e.cfg.AnnouncePeers <= 0 {
+		for _, p := range peers {
+			ps := agg.peer(p)
+			if ps.told != agg.have && ps.holds.count() < required {
+				e.sendMetadata(agg, p, ps, 0)
+			}
+		}
+
+		return
+	}
+
+	if len(peers) == 0 {
+		return
+	}
+
+	// The peers are taken in turn, in the order of their IDs: a round goes on after the last peer told.
+	// The first round of an aggregate starts at a random peer.
+	peers = slices.Clone(peers)
+	slices.Sort(peers)
+	start := rand.IntN(len(peers))
+	if agg.inTurn {
+		start = sort.Search(len(peers), func(i int) bool { return peers[i] > agg.toldLast }) % len(peers)
+	}
+
+	told := 0
+	for i := range peers {
+		p := peers[(start+i)%len(peers)]
 		ps := agg.peer(p)
-		if ps.told != agg.have && ps.holds.count() < required {
-			e.sendMetadata(agg, p, ps, 0)
+		// A peer the announcement is omitted for does not count towards AnnouncePeers.
+		if ps.told == agg.have || ps.holds.count() >= required {
+			continue
+		}
+
+		// Peers are left to tell: they get the next round, AnnounceInterval after this one.
+		if told == e.cfg.AnnouncePeers {
+			agg.announce = now.Add(e.cfg.AnnounceInterval)
+			return
+		}
+
+		if e.sendMetadata(agg, p, ps, 0) {
+			told++
+			agg.toldLast, agg.inTurn = p, true
 		}
 	}
 }

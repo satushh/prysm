@@ -44,7 +44,8 @@ type (
 	Config struct {
 		PushPeers             int           // PUSH_PEERS: number of peers each valid chunk is pushed to.
 		PushPhase             time.Duration // PUSH_PHASE: time after the first valid chunk during which chunks are pushed.
-		AnnounceInterval      time.Duration // ANNOUNCE_INTERVAL: longest time before a valid chunk is announced.
+		AnnounceInterval      time.Duration // ANNOUNCE_INTERVAL: longest time before a valid chunk is announced, and time between rounds of announcements.
+		AnnouncePeers         int           // ANNOUNCE_PEERS: peers an aggregate is announced to per round at most, 0 for every peer at once.
 		MaxRequestsPerPeer    int           // MAX_REQUESTS_PER_PEER: chunks of an aggregate requested from a peer at a time.
 		RequestDelay          time.Duration // REQUEST_DELAY: time after tracking starts before chunks are requested.
 		RequestTimeout        time.Duration // REQUEST_TIMEOUT: time after which a requested chunk can be requested again.
@@ -247,7 +248,7 @@ func (e *Engine) tick(now time.Time) {
 		}
 
 		if !agg.announce.IsZero() && !now.Before(agg.announce) {
-			e.announce(agg)
+			e.announce(agg, now)
 		}
 
 		e.request(agg, now)

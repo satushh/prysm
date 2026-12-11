@@ -392,6 +392,24 @@ var (
 		Usage:  "Overrides the proof chunks of an aggregate requested from a peer at a time. Zero keeps the default.",
 		Hidden: true,
 	}
+	// WoofAnnouncePeers sets ANNOUNCE_PEERS of the WOOF engine, for experiments.
+	WoofAnnouncePeers = &cli.IntFlag{
+		Name:   "woof-announce-peers",
+		Usage:  "Peers an aggregate is announced to per round of announcements at most. Zero announces to every peer at once.",
+		Hidden: true,
+	}
+	// WoofPushPhase overrides PUSH_PHASE of the WOOF engine, for experiments.
+	WoofPushPhase = &cli.DurationFlag{
+		Name:   "woof-push-phase",
+		Usage:  "Overrides the time after the first chunk of an aggregate during which a node pushes its chunks. Zero keeps the default.",
+		Hidden: true,
+	}
+	// WoofRequestDelay overrides REQUEST_DELAY of the WOOF engine, for experiments.
+	WoofRequestDelay = &cli.DurationFlag{
+		Name:   "woof-request-delay",
+		Usage:  "Overrides the time after a node starts tracking an aggregate before it requests chunks. Zero keeps the default.",
+		Hidden: true,
+	}
 	// WoofDebugWithholdChunks makes the node withhold the proof chunks of the aggregates of other nodes, for experiments.
 	WoofDebugWithholdChunks = &cli.BoolFlag{
 		Name:   "woof-debug-withhold-chunks",

@@ -50,6 +50,8 @@ type (
 		from      peer.ID                                // Peer that sent the header, empty for the aggregate of the node.
 		bytes     int                                    // Compressed bytes of the pieces received.
 		announce  time.Time                              // Time to announce have to the peers, zero if nothing to announce.
+		toldLast  peer.ID                                // With ANNOUNCE_PEERS: last peer told in a round, after which the next round goes on.
+		inTurn    bool                                   // With ANNOUNCE_PEERS: whether a round took place, the first one starting at a random peer.
 		own       bool                                   // Whether the node is the aggregator: PUSH_PHASE does not apply.
 		done      bool                                   // Whether the aggregate was rebuilt and handed over.
 		invalid   bool                                   // Whether the aggregate was found invalid: no more push, request or serve.

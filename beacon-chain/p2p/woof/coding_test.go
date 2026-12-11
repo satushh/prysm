@@ -480,13 +480,16 @@ func TestWithholdChunks(t *testing.T) {
 }
 
 // TestPublishCoded checks that an aggregate reaches every node of a network with erasure coded chunks, under both
-// profiles, and with nodes that withhold chunks. Every honest node ends up with the 64 chunks.
+// profiles, with nodes that withhold chunks, and with announcements to two peers per round.
+// Every honest node ends up with the 64 chunks.
 func TestPublishCoded(t *testing.T) {
 	const nodes = 12
 
 	pull := DefaultConfig()
 	pushes := DefaultConfig()
 	pushes.PushPhase, pushes.RequestDelay = 250*time.Millisecond, 100*time.Millisecond
+	capped, cappedPushes := pull, pushes
+	capped.AnnouncePeers, cappedPushes.AnnouncePeers = 2, 2
 
 	for name, c := range map[string]struct {
 		cfg        Config
@@ -500,6 +503,10 @@ func TestPublishCoded(t *testing.T) {
 		"withholding nodes, without coding":   {cfg: pull, withhold: []int{3, 8}},
 		"withholding nodes, pushes, uncoded":  {cfg: pushes, withhold: []int{3, 8}},
 		"withholding nodes, pushes and coded": {cfg: pushes, dataChunks: testDataChunks, withhold: []int{3, 8}},
+		"announce cap":                        {cfg: capped, dataChunks: testDataChunks},
+		"announce cap, without coding":        {cfg: capped},
+		"announce cap, with pushes":           {cfg: cappedPushes, dataChunks: testDataChunks},
+		"announce cap, withholding nodes":     {cfg: capped, dataChunks: testDataChunks, withhold: []int{3, 8}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if c.dataChunks != 0 {

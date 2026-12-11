@@ -47,9 +47,12 @@ type Config struct {
 	PingInterval          time.Duration
 	MaxPeers              uint
 	QueueSize             uint
-	WoofWithholdFromSlot  uint64 // Slot from which WoofWithholdChunks applies.
-	WoofRequestSurplus    int    // Proof chunks the WOOF engine requests beyond those it needs, with erasure coding.
-	WoofMaxRequests       int    // MAX_REQUESTS_PER_PEER of the WOOF engine, 0 for its default.
+	WoofWithholdFromSlot  uint64        // Slot from which WoofWithholdChunks applies.
+	WoofRequestSurplus    int           // Proof chunks the WOOF engine requests beyond those it needs, with erasure coding.
+	WoofMaxRequests       int           // MAX_REQUESTS_PER_PEER of the WOOF engine, 0 for its default.
+	WoofAnnouncePeers     int           // ANNOUNCE_PEERS of the WOOF engine, 0 to announce to every peer at once.
+	WoofPushPhase         time.Duration // PUSH_PHASE of the WOOF engine, 0 for its default.
+	WoofRequestDelay      time.Duration // REQUEST_DELAY of the WOOF engine, 0 for its default.
 	AllowListCIDR         string
 	DenyListCIDR          []string
 	IPColocationWhitelist []*net.IPNet
