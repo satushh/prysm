@@ -92,6 +92,9 @@ A smoke run with short windows: `WARMUP=6 WINDOW=10 ec-experiment/scripts/run.sh
 uv run --with matplotlib python3 ec-experiment/scripts/analyze.py "$OUT" ec-experiment/data --figure
 ```
 
+The analysis takes every run folder that holds a `meta.json` and a `telemetry.jsonl`. A run in progress holds
+both: let it finish first, or point the analysis at a folder of links to the finished arms.
+
 ## What a run does
 
 1. Starts a telemetry collector on the enclave network, then 10 Prysm beacon nodes with geth and a validator
