@@ -589,6 +589,38 @@ def numbers(rows, field):
 def summarize(aggregates, publications, slots, counters, blocks, coverage, dest):
     arms = [a for a in ARM_TITLES if any(r["arm"] == a for r in publications)]
     lines = []
+
+    # Every arm on one line per scenario.
+    lines += [
+        "### Every arm at a glance",
+        "",
+        "Times in ms as p50 / p95. Bytes per aggregate are summed over the ten nodes; gossipsub has no such counter.",
+        "",
+        "| Scenario | Arm | Runs | Node holds a verified aggregate of the slot | Whole proof of an aggregate at a node | Published per slot | Suppressed per slot | kB per aggregate on the topic | Request timeouts per aggregate |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for scenario in SCENARIOS:
+        for arm in arms:
+            cov = [c for c in coverage if c["scenario"] == scenario and c["arm"] == arm]
+            rows = [r for r in aggregates if r["scenario"] == scenario and r["arm"] == arm]
+            slot_rows = [r for r in slots if r["scenario"] == scenario and r["arm"] == arm]
+            if not rows or not slot_rows:
+                continue
+            held, whole = numbers(cov, "first_verified_ms"), numbers(rows, "rebuilt_ms")
+            published = sum(r["published"] for r in slot_rows)
+            cnt = [r for r in counters if r["scenario"] == scenario and r["arm"] == arm and r["tx_chunk_bytes"] != ""]
+            if cnt and published:
+                sent = sum(float(r["tx_chunk_bytes"]) + float(r["tx_announce_bytes"]) + float(r["tx_request_bytes"]) for r in cnt)
+                per_aggregate = fmt(sent / published / 1000)
+                timeouts = fmt(sum(float(r["request_timeouts"]) for r in cnt) / published, 1)
+            else:
+                per_aggregate = timeouts = "n/a"
+            lines.append(
+                f"| {SCENARIO_TITLES[scenario]} | {ARM_TITLES[arm]} | {len({r['run'] for r in rows})} | {fmt(percentile(held, 50))} / {fmt(percentile(held, 95))} | "
+                f"{fmt(percentile(whole, 50))} / {fmt(percentile(whole, 95))} | {published / len(slot_rows):.2f} | {sum(r['suppressed'] for r in slot_rows) / len(slot_rows):.2f} | {per_aggregate} | {timeouts} |"
+            )
+    lines.append("")
+
     for scenario in SCENARIOS:
         agg_s = [r for r in aggregates if r["scenario"] == scenario]
         if not agg_s:
@@ -736,7 +768,7 @@ def write_csv(path, rows):
             if k not in fields:
                 fields.append(k)
     with open(path, "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=fields)
+        w = csv.DictWriter(f, fieldnames=fields, lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
 
