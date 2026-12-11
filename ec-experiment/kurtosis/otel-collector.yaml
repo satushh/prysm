@@ -1,0 +1,23 @@
+# Collector of the PQ telemetry events of every beacon node (--telemetry-events=pq): OTLP/gRPC in, JSON lines out.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+        max_recv_msg_size_mib: 64
+
+exporters:
+  file:
+    path: /out/telemetry.jsonl
+    flush_interval: 1s
+
+service:
+  telemetry:
+    logs:
+      level: warn
+    metrics:
+      level: none
+  pipelines:
+    logs:
+      receivers: [otlp]
+      exporters: [file]
