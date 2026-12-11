@@ -187,8 +187,9 @@ func ReconstructCodedProof(chunks [][]byte, proofChunksRoot [32]byte) ([]byte, [
 		data = append(data, shard...)
 	}
 
-	length := int(binary.LittleEndian.Uint32(data))
-	if length > MaxStarkProofSize || length > len(data)-codedLengthSize {
+	// The length is compared unsigned: it comes from the chunks, and may be anything.
+	length := binary.LittleEndian.Uint32(data)
+	if uint64(length) > MaxStarkProofSize || uint64(length) > uint64(len(data)-codedLengthSize) {
 		return nil, nil, fmt.Errorf("coded proof of %d bytes in %d bytes of data: %w", length, len(data), ErrInvalidChunk)
 	}
 

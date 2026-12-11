@@ -582,8 +582,8 @@ def summarize(aggregates, publications, slots, counters, blocks, coverage, dest)
             "header and the proof arrive together, and a node does not forward an aggregate it holds a covering one for,",
             "so some pairs never get it.",
             "",
-            "| Arm | Runs | Aggregates | Pairs | Header | Whole proof | Never got the proof | Verified pairs | Verified | Chunks held when rebuilt, mean |",
-            "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+            "| Arm | Runs | Aggregates | Pairs | Header | Whole proof | Whole proof, p50 of each run | Never got the proof | Verified pairs | Verified | Chunks held when rebuilt, mean |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
         for arm in arms:
             rows = [r for r in agg_s if r["arm"] == arm]
@@ -594,8 +594,9 @@ def summarize(aggregates, publications, slots, counters, blocks, coverage, dest)
             trio = lambda f: " / ".join(fmt(percentile(numbers(rows, f), q)) for q in (50, 95, 99))
             not_rebuilt = sum(1 for r in rows if r["rebuilt_ms"] == "")
             chunks = numbers(rows, "chunks")
+            by_run = " / ".join(fmt(percentile(numbers([r for r in rows if r["run"] == run], "rebuilt_ms"), 50)) for run in sorted({r["run"] for r in rows}))
             lines.append(
-                f"| {ARM_TITLES[arm]} | {runs} | {aggs} | {len(rows)} | {trio('header_ms')} | {trio('rebuilt_ms')} | {not_rebuilt} ({100 * not_rebuilt / len(rows):.1f}%) | "
+                f"| {ARM_TITLES[arm]} | {runs} | {aggs} | {len(rows)} | {trio('header_ms')} | {trio('rebuilt_ms')} | {by_run} | {not_rebuilt} ({100 * not_rebuilt / len(rows):.1f}%) | "
                 f"{len(numbers(rows, 'verified_ms'))} | {trio('verified_ms')} | {fmt(sum(chunks) / len(chunks), 1) if chunks else 'n/a'} |"
             )
         lines.append("")
@@ -606,8 +607,8 @@ def summarize(aggregates, publications, slots, counters, blocks, coverage, dest)
             "that did not publish holds a verified aggregate of the slot, in ms after the first publication of the slot.",
             "This is what the figure plots.",
             "",
-            "| Arm | Slots | Published per slot, mean | Slots with 0 / 1 / 2 / 3 / 4 published | Suppressed per slot, mean | Duties missed per slot, mean | Node holds a verified aggregate, p50 / p95 / p99 | Never | Every node holds one, p50 / p95 | Block applied, s into the slot, p50 / p90 |",
-            "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+            "| Arm | Slots | Published per slot, mean | Slots with 0 / 1 / 2 / 3 / 4 published | Suppressed per slot, mean | Duties missed per slot, mean | Node holds a verified aggregate, p50 / p95 / p99 | p50 of each run | Never | Every node holds one, p50 / p95 | Block applied, s into the slot, p50 / p90 |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
         for arm in arms:
             rows = [r for r in slot_s if r["arm"] == arm]
@@ -620,9 +621,10 @@ def summarize(aggregates, publications, slots, counters, blocks, coverage, dest)
             cov = [c for c in coverage if c["scenario"] == scenario and c["arm"] == arm]
             held = numbers(cov, "first_verified_ms")
             never = len(cov) - len(held)
+            held_by_run = " / ".join(fmt(percentile(numbers([c for c in cov if c["run"] == run], "first_verified_ms"), 50)) for run in sorted({c["run"] for c in cov}))
             lines.append(
                 f"| {ARM_TITLES[arm]} | {len(rows)} | {sum(published) / len(rows):.2f} | {dist} | {sum(r['suppressed'] for r in rows) / len(rows):.2f} | {sum(r['missed'] for r in rows) / len(rows):.2f} | "
-                f"{fmt(percentile(held, 50))} / {fmt(percentile(held, 95))} / {fmt(percentile(held, 99))} | {never} of {len(cov)} | {fmt(percentile(worst, 50))} / {fmt(percentile(worst, 95))} | {fmt(percentile(applied, 50), 2)} / {fmt(percentile(applied, 90), 2)} |"
+                f"{fmt(percentile(held, 50))} / {fmt(percentile(held, 95))} / {fmt(percentile(held, 99))} | {held_by_run} | {never} of {len(cov)} | {fmt(percentile(worst, 50))} / {fmt(percentile(worst, 95))} | {fmt(percentile(applied, 50), 2)} / {fmt(percentile(applied, 90), 2)} |"
             )
         lines.append("")
 
