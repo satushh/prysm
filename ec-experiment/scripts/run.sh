@@ -10,6 +10,7 @@
 #   B32  WAP + erasure coding, 32 data chunks                tag wap-ec
 #   B48  WAP + erasure coding, 48 data chunks                tag wap-ec
 #   C    WOOF with pushes (pq-devnet-2-waggle profile)       tag waggle
+#   C32  WOOF with pushes + erasure coding, 32 data chunks   tag waggle
 #   D    gossipsub, whole proof (pq-devnet-2)                tag gossipsub
 #   A2   WAP, two requests per peer (control)                tag wap-ec
 #
@@ -25,6 +26,9 @@
 #   SCENARIOS    Default "latency loss withhold".
 #   LOG_LEVEL    Default info.
 set -euo pipefail
+
+# The script runs from a function, so that bash reads all of it first: editing the file during a run is then harmless.
+main() {
 
 ARM=${1:?arm}
 RUN=${2:?run}
@@ -55,6 +59,7 @@ case "$ARM" in
   B32) ec=32 ;;
   B48) ec=48 ;;
   C) tag=waggle ;;
+  C32) tag=waggle; ec=32 ;;
   D) tag=gossipsub; SCENARIOS=${SCENARIOS/withhold/}; WITHHOLD="" ;;
   A2) bn_flags+=(--bn-flag=--woof-max-requests-per-peer=2) ;;
   *) echo "unknown arm $ARM" >&2; exit 1 ;;
@@ -69,6 +74,8 @@ arm_lc=$(echo "$ARM" | tr '[:upper:]' '[:lower:]')
 ENCLAVE="ec-$arm_lc-$RUN"
 OUT="$OUT_ROOT/$ARM/$RUN"
 mkdir -p "$OUT/metrics" "$OUT/logs"
+# Nothing of an earlier attempt of this run is kept: the collector appends to the telemetry file.
+rm -f "$OUT"/telemetry.jsonl "$OUT"/metrics/* "$OUT"/logs/* "$OUT"/health-*.txt "$OUT"/meta.json "$OUT"/run.log
 
 log() { echo "[$(date -u +%H:%M:%S)] $*" | tee -a "$OUT/run.log"; }
 
@@ -204,3 +211,6 @@ for i in $(seq 1 "$N"); do
 done
 docker stop "otel-$ENCLAVE" >/dev/null 2>&1 || true
 log "done: $(wc -l < "$OUT/telemetry.jsonl" | tr -d ' ') telemetry batches in $OUT/telemetry.jsonl"
+}
+
+main "$@"; exit

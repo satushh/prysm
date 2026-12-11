@@ -19,6 +19,9 @@
 # are 50 to 150 ms and round trips 100 to 300 ms; 50 Mbit/s up and 100 Mbit/s down, except FAST_NODES at 1 Gbit/s.
 set -euo pipefail
 
+# The script runs from a function, so that bash reads all of it first: editing the file during a run is then harmless.
+main() {
+
 ENCLAVE=${1:?enclave}
 CMD=${2:?topology|shape|loss|clear|counters|show}
 ARG=${3:-0}
@@ -158,3 +161,6 @@ show)
   exit 1
   ;;
 esac
+}
+
+main "$@"; exit

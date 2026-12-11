@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turns the raw output of run.sh into the CSVs, tables and plots of the EC experiment report.
 
-    analyze.py <out-root> <dest-dir> [--plots]
+    analyze.py <out-root> <dest-dir> [--figure]
 
 <out-root>/<arm>/<run>/ holds meta.json, telemetry.jsonl (OTLP JSON lines of the pq telemetry events of every
 beacon node), metrics/<scenario>-{start,end}-node<i>.prom and metrics/<scenario>-{start,end}-wire.txt.
@@ -13,8 +13,10 @@ Written to <dest-dir>:
   slots.csv         one row per run and slot: aggregates published and suppressed, and when nodes hold a verified one.
   counters.csv      one row per run, scenario and node: WOOF bytes and messages by kind, timeouts, coding CPU, wire bytes.
   blocks.csv        one row per run, slot and node: when the node applied the block of the slot.
+  coverage.csv      one row per run, slot and node that did not publish: when the node first held a verified aggregate
+                    of the slot, after the first publication of the slot. The figure of the report plots it.
   summary.md        the tables of the report.
-  cdf-<scenario>-<metric>.png with --plots.
+  ec-vs-no-ec-vs-gossipsub.png, the figure of the report, with --figure.
 
 Times: every node runs on one host, so their clocks are the same clock. The publication time of an aggregate is
 the instant its beacon node hands it to the transport (pq.aggregate_publication, invoked), which is when the
@@ -44,6 +46,7 @@ ARM_TITLES = {
     "B32": "B32: WAP + EC, k=32",
     "B48": "B48: WAP + EC, k=48",
     "C": "C: WOOF with pushes, no EC",
+    "C32": "C32: WOOF with pushes + EC, k=32",
     "D": "D: gossipsub, whole proof",
 }
 NOT_RETAINED = 2**32 - 1
@@ -372,6 +375,7 @@ def run_rows(arm, run, run_dir):
         t = (done_ns - first_pub[k]) / 1e6
         first_verified[k][node] = min(first_verified[k].get(node, t), t)
 
+    coverage_rows = []
     for (scenario, slot), rows in sorted(by_slot.items()):
         published = [r for r in rows if r["outcome"] == "published"]
         suppressed = [r for r in rows if r["outcome"] == "suppressed"]
@@ -382,6 +386,19 @@ def run_rows(arm, run, run_dir):
         # Nodes that published an aggregate hold it verified at once.
         others = [n for n in nodes if n not in origins]
         times = [covered[n] for n in others if n in covered]
+        if (scenario, slot) in first_pub:
+            for n in others:
+                coverage_rows.append(
+                    {
+                        "arm": arm,
+                        "run": run,
+                        "scenario": scenario,
+                        "slot": slot,
+                        "node": n,
+                        "node_withholds": int(n in withholders),
+                        "first_verified_ms": round(covered[n], 3) if n in covered else "",
+                    }
+                )
         slot_rows.append(
             {
                 "arm": arm,
@@ -399,7 +416,7 @@ def run_rows(arm, run, run_dir):
             }
         )
 
-    return meta, aggregate_rows, publication_rows, duty_rows, slot_rows
+    return meta, aggregate_rows, publication_rows, duty_rows, slot_rows, coverage_rows
 
 
 # --- blocks ----------------------------------------------------------------------------------------------------
@@ -549,7 +566,7 @@ def numbers(rows, field):
     return [float(r[field]) for r in rows if r[field] != ""]
 
 
-def summarize(aggregates, publications, slots, counters, blocks, dest):
+def summarize(aggregates, publications, slots, counters, blocks, coverage, dest):
     arms = [a for a in ARM_TITLES if any(r["arm"] == a for r in publications)]
     lines = []
     for scenario in SCENARIOS:
@@ -559,11 +576,13 @@ def summarize(aggregates, publications, slots, counters, blocks, dest):
         lines += [f"### Scenario {SCENARIO_TITLES[scenario]}", ""]
 
         lines += [
-            "Latency from the publication of an aggregate, in ms, as p50 / p95 / p99 over (aggregate, receiving node) pairs.",
-            "Header and rebuilt: every pair. Verified: the pairs whose node verified the proof, which it skips for an",
-            "aggregate another one already covers. On gossipsub, header and rebuilt are the arrival of the message.",
+            "Per aggregate and node: latency from the publication of an aggregate, in ms, as p50 / p95 / p99 over",
+            "(aggregate, receiving node) pairs. Header and whole proof: the pairs where it arrived. Verified: the pairs",
+            "whose node verified the proof, which a node skips for an aggregate another one already covers. On gossipsub the",
+            "header and the proof arrive together, and a node does not forward an aggregate it holds a covering one for,",
+            "so some pairs never get it.",
             "",
-            "| Arm | Runs | Aggregates | Pairs | Header | Rebuilt | Not rebuilt | Verified pairs | Verified | Chunks received, mean |",
+            "| Arm | Runs | Aggregates | Pairs | Header | Whole proof | Never got the proof | Verified pairs | Verified | Chunks held when rebuilt, mean |",
             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
         for arm in arms:
@@ -583,11 +602,12 @@ def summarize(aggregates, publications, slots, counters, blocks, dest):
 
         slot_s = [r for r in slots if r["scenario"] == scenario]
         lines += [
-            "Per slot (one committee, four staggered aggregators): aggregates published, and when the nodes that did not",
-            "publish first hold a verified aggregate of the slot, in ms after its first publication:",
+            "Per slot (one committee, four aggregators staggered by 600 ms): aggregates published, and the time until a node",
+            "that did not publish holds a verified aggregate of the slot, in ms after the first publication of the slot.",
+            "This is what the figure plots.",
             "",
-            "| Arm | Slots | Published per slot, mean | Slots with 0 / 1 / 2 / 3 / 4 published | Suppressed per slot, mean | Duties missed per slot, mean | First verified, median node p50 / p95 | First verified, slowest node p50 / p95 | Block applied, s into the slot, p50 / p90 |",
-            "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+            "| Arm | Slots | Published per slot, mean | Slots with 0 / 1 / 2 / 3 / 4 published | Suppressed per slot, mean | Duties missed per slot, mean | Node holds a verified aggregate, p50 / p95 / p99 | Never | Every node holds one, p50 / p95 | Block applied, s into the slot, p50 / p90 |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
         for arm in arms:
             rows = [r for r in slot_s if r["arm"] == arm]
@@ -595,20 +615,22 @@ def summarize(aggregates, publications, slots, counters, blocks, dest):
                 continue
             published = [r["published"] for r in rows]
             dist = " / ".join(str(sum(1 for p in published if (p == n if n < 4 else p >= 4))) for n in (0, 1, 2, 3, 4))
-            med = numbers(rows, "first_verified_p50_ms")
             worst = numbers(rows, "first_verified_max_ms")
             applied = numbers([b for b in blocks if b["scenario"] == scenario and b["arm"] == arm], "applied_s_in_slot")
+            cov = [c for c in coverage if c["scenario"] == scenario and c["arm"] == arm]
+            held = numbers(cov, "first_verified_ms")
+            never = len(cov) - len(held)
             lines.append(
                 f"| {ARM_TITLES[arm]} | {len(rows)} | {sum(published) / len(rows):.2f} | {dist} | {sum(r['suppressed'] for r in rows) / len(rows):.2f} | {sum(r['missed'] for r in rows) / len(rows):.2f} | "
-                f"{fmt(percentile(med, 50))} / {fmt(percentile(med, 95))} | {fmt(percentile(worst, 50))} / {fmt(percentile(worst, 95))} | {fmt(percentile(applied, 50), 2)} / {fmt(percentile(applied, 90), 2)} |"
+                f"{fmt(percentile(held, 50))} / {fmt(percentile(held, 95))} / {fmt(percentile(held, 99))} | {never} of {len(cov)} | {fmt(percentile(worst, 50))} / {fmt(percentile(worst, 95))} | {fmt(percentile(applied, 50), 2)} / {fmt(percentile(applied, 90), 2)} |"
             )
         lines.append("")
 
         cnt_s = [r for r in counters if r["scenario"] == scenario]
         if cnt_s:
             lines += [
-                "Bytes per node and per slot on the aggregate topic (WOOF messages as encoded: chunks, announcements, requests),",
-                "and every beacon-to-beacon byte on the wire (all topics, both directions summed over the node's links):",
+                "Bytes per node and per slot: WOOF messages on the aggregate topic as encoded (chunks, announcements, requests),",
+                "and every beacon-to-beacon byte on the wire, all protocols and topics, which is the measure gossipsub shares:",
                 "",
                 "| Arm | Sent: chunks | Sent: announcements | Sent: requests | Received: chunks | Sent total, mean (max node) | Wire sent, mean (max node) | Wire received, mean | Request timeouts per slot | RS encode / decode CPU per slot, ms |",
                 "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
@@ -659,81 +681,128 @@ def write_csv(path, rows):
         w.writerows(rows)
 
 
-def plots(aggregates, slots, dest):
+# The figure of the report. Three series: the fixed order of the first three categorical slots of a palette
+# checked for colour-blind separation on every pair, as the panels are small multiples.
+FIGURE_SERIES = [
+    ("A", "No erasure coding", "#257de0"),
+    ("B32", "Erasure coding, any 32 of 64 chunks", "#f47230"),
+    ("D", "Gossipsub, whole proof", "#00b894"),
+]
+FIGURE_NAME = "ec-vs-no-ec-vs-gossipsub.png"
+INK, INK_SECONDARY, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
+
+
+def figure(coverage, dest):
+    """Draws the one figure of the report: per scenario, the share of (slot, node) pairs that hold a verified
+    aggregate of the slot against the time since the first aggregator published, with and without erasure coding,
+    and on gossipsub. The nodes that published an aggregate of the slot are left out."""
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D
 
-    colors = {"A": "#1f77b4", "A2": "#17becf", "B32": "#d62728", "B48": "#ff7f0e", "C": "#2ca02c", "D": "#7f7f7f"}
-    metrics = [
-        ("header_ms", "Time from publication to header received (ms)"),
-        ("rebuilt_ms", "Time from publication to proof rebuilt (ms)"),
-        ("verified_ms", "Time from publication to verified aggregate (ms)"),
-    ]
-    for scenario in SCENARIOS:
-        rows_s = [r for r in aggregates if r["scenario"] == scenario]
-        if not rows_s:
-            continue
-        for field, title in metrics:
-            fig, ax = plt.subplots(figsize=(7.5, 4.5))
-            drawn = False
-            for arm in ARM_TITLES:
-                rows = [r for r in rows_s if r["arm"] == arm]
-                values = sorted(numbers(rows, field))
-                if not values:
-                    continue
-                # Pairs that never got there stay below 1: the curve flattens under 100%.
-                total = len(rows) if field != "verified_ms" else len(values)
-                ys = [(i + 1) / total for i in range(len(values))]
-                ax.step(values, ys, where="post", label=f"{ARM_TITLES[arm]} (n={len(values)})", color=colors[arm], linewidth=1.6)
-                drawn = True
-            if not drawn:
-                plt.close(fig)
-                continue
-            ax.set_xlabel(title)
-            ax.set_ylabel("Fraction of (aggregate, node) pairs")
-            ax.set_title(f"Scenario {SCENARIO_TITLES[scenario]}")
-            ax.set_ylim(0, 1.02)
-            ax.set_xlim(left=0)
-            ax.grid(True, alpha=0.3)
-            ax.legend(loc="lower right", fontsize=8)
-            fig.tight_layout()
-            fig.savefig(os.path.join(dest, f"cdf-{scenario}-{field.replace('_ms', '')}.png"), dpi=130)
-            plt.close(fig)
+    plt.rcParams.update(
+        {
+            "font.family": ["Helvetica Neue", "Arial", "DejaVu Sans"],
+            "font.size": 10,
+            "text.color": INK,
+            "axes.labelcolor": INK_SECONDARY,
+            "xtick.color": INK_SECONDARY,
+            "ytick.color": INK_SECONDARY,
+        }
+    )
 
-        slot_rows = [r for r in slots if r["scenario"] == scenario]
-        fig, ax = plt.subplots(figsize=(7.5, 4.5))
-        drawn = False
-        for arm in ARM_TITLES:
-            values = sorted(numbers([r for r in slot_rows if r["arm"] == arm], "first_verified_max_ms"))
-            if not values:
+    scenarios = [sc for sc in SCENARIOS if any(r["scenario"] == sc and r["arm"] in {a for a, _, _ in FIGURE_SERIES} for r in coverage)]
+    if not scenarios:
+        return None
+
+    series = {}
+    for scenario in scenarios:
+        for arm, _, _ in FIGURE_SERIES:
+            rows = [r for r in coverage if r["scenario"] == scenario and r["arm"] == arm]
+            if rows:
+                series[(scenario, arm)] = (sorted(v / 1000.0 for v in numbers(rows, "first_verified_ms")), len(rows))
+
+    # One time axis for every panel, up to where the slowest series is all but complete.
+    xmax = max(1.0, max(percentile(values, 99) for values, _ in series.values() if values))
+    xmax = float(math.ceil(xmax))
+
+    fig, axes = plt.subplots(1, len(scenarios), figsize=(4.1 * len(scenarios), 6.0), sharex=True, sharey=True)
+    if len(scenarios) == 1:
+        axes = [axes]
+
+    for ax, scenario in zip(axes, scenarios):
+        handles = []
+        for arm, name, color in FIGURE_SERIES:
+            if (scenario, arm) not in series:
                 continue
-            ys = [(i + 1) / len(values) for i in range(len(values))]
-            ax.step(values, ys, where="post", label=f"{ARM_TITLES[arm]} (n={len(values)} slots)", color=colors[arm], linewidth=1.6)
-            drawn = True
-        if drawn:
-            ax.set_xlabel("Time from the first publication of a slot until every node holds a verified aggregate (ms)")
-            ax.set_ylabel("Fraction of slots")
-            ax.set_title(f"Scenario {SCENARIO_TITLES[scenario]}")
-            ax.set_ylim(0, 1.02)
-            ax.set_xlim(left=0)
-            ax.grid(True, alpha=0.3)
-            ax.legend(loc="lower right", fontsize=8)
-            fig.tight_layout()
-            fig.savefig(os.path.join(dest, f"cdf-{scenario}-slot-covered.png"), dpi=130)
-        plt.close(fig)
+            values, total = series[(scenario, arm)]
+            xs = [0.0] + values + [max(xmax, values[-1])]
+            ys = [0.0] + [100.0 * (i + 1) / total for i in range(len(values))] + [100.0 * len(values) / total]
+            ax.step(xs, ys, where="post", color=color, linewidth=2, solid_joinstyle="round", solid_capstyle="round", zorder=3)
+            p50, p95 = percentile(values, 50), percentile(values, 95)
+            ax.plot([p50], [50], marker="o", markersize=8, markerfacecolor=color, markeredgecolor="white", markeredgewidth=2, zorder=4)
+            handles.append((Line2D([0], [0], color=color, linewidth=2, marker="o", markersize=6, markeredgecolor="white", markeredgewidth=1.5), f"{name}\nmedian {p50:.1f} s, 95th percentile {p95:.1f} s"))
+
+        ax.set_title(SCENARIO_TITLES[scenario], loc="left", fontsize=10.5, fontweight="bold", color=INK, pad=8)
+        ax.set_xlim(0, xmax)
+        ax.set_ylim(0, 102)
+        ax.set_yticks([0, 25, 50, 75, 100])
+        ax.set_yticklabels(["0%", "25%", "50%", "75%", "100%"])
+        ax.set_xticks(range(0, int(xmax) + 1, 1 if xmax <= 10 else 2))
+        ax.grid(True, color=GRID, linewidth=1, zorder=0)
+        ax.set_axisbelow(True)
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+        for side in ("left", "bottom"):
+            ax.spines[side].set_color(AXIS)
+        ax.tick_params(length=0)
+        ax.set_xlabel("Seconds after the first aggregate of the slot is published")
+
+        # The key of the panel, under it: a legend that also carries the two numbers worth reading off each curve.
+        if (scenario, "D") not in series and any(k[1] == "D" for k in series):
+            handles.append((Line2D([], [], linestyle="none"), "Gossipsub: no withholding scenario"))
+        legend = ax.legend(
+            [h for h, _ in handles],
+            [label for _, label in handles],
+            loc="upper left",
+            bbox_to_anchor=(-0.02, -0.2),
+            fontsize=9,
+            frameon=False,
+            labelcolor=INK,
+            handlelength=1.8,
+            labelspacing=0.9,
+            borderaxespad=0,
+        )
+        legend.set_in_layout(False)
+
+    axes[0].set_ylabel("Share of (slot, node) pairs")
+    fig.suptitle("Time for a node to hold a verified aggregate of the slot", x=0.012, y=0.975, ha="left", fontsize=13, fontweight="bold", color=INK)
+    fig.text(
+        0.012,
+        0.915,
+        "Share of (slot, node) pairs where the node holds a verified aggregate proof of the slot's committee, against the time since the first aggregator published. Dot: the median.",
+        ha="left",
+        fontsize=9.5,
+        color=INK_SECONDARY,
+    )
+    fig.subplots_adjust(left=0.065, right=0.985, top=0.81, bottom=0.34, wspace=0.07)
+    path = os.path.join(dest, FIGURE_NAME)
+    fig.savefig(path, dpi=170, facecolor="white")
+    plt.close(fig)
+    return path
 
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("out_root")
     p.add_argument("dest")
-    p.add_argument("--plots", action="store_true")
+    p.add_argument("--figure", action="store_true", help="also draw the figure of the report")
     args = p.parse_args()
 
     os.makedirs(args.dest, exist_ok=True)
-    aggregates, publications, duties, slots, counters, blocks = [], [], [], [], [], []
+    aggregates, publications, duties, slots, counters, blocks, coverage = [], [], [], [], [], [], []
     for arm in sorted(os.listdir(args.out_root)):
         arm_dir = os.path.join(args.out_root, arm)
         if arm not in ARM_TITLES or not os.path.isdir(arm_dir):
@@ -742,11 +811,12 @@ def main():
             run_dir = os.path.join(arm_dir, run)
             if not os.path.exists(os.path.join(run_dir, "meta.json")) or not os.path.exists(os.path.join(run_dir, "telemetry.jsonl")):
                 continue
-            meta, a, pub, d, s = run_rows(arm, run, run_dir)
+            meta, a, pub, d, s, cov = run_rows(arm, run, run_dir)
             aggregates += a
             publications += pub
             duties += d
             slots += s
+            coverage += cov
             counters += counter_rows(arm, run, run_dir, meta)
             blocks += block_rows(arm, run, run_dir, meta)
             print(f"{arm}/{run}: {len(pub)} publication attempts, {len(a)} aggregate-node pairs", file=sys.stderr)
@@ -757,9 +827,10 @@ def main():
     write_csv(os.path.join(args.dest, "slots.csv"), slots)
     write_csv(os.path.join(args.dest, "counters.csv"), counters)
     write_csv(os.path.join(args.dest, "blocks.csv"), blocks)
-    print("\n".join(summarize(aggregates, publications, slots, counters, blocks, args.dest)))
-    if args.plots:
-        plots(aggregates, slots, args.dest)
+    write_csv(os.path.join(args.dest, "coverage.csv"), coverage)
+    print("\n".join(summarize(aggregates, publications, slots, counters, blocks, coverage, args.dest)))
+    if args.figure:
+        print(f"figure: {figure(coverage, args.dest)}", file=sys.stderr)
 
 
 if __name__ == "__main__":

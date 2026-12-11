@@ -8,6 +8,9 @@
 # A run that fails is tried once more, then skipped.
 set -uo pipefail
 
+# The script runs from a function, so that bash reads all of it first: editing the file during a run is then harmless.
+main() {
+
 HERE=$(cd "$(dirname "$0")" && pwd)
 RUNS=${RUNS:-3}
 FIRST=${FIRST:-1}
@@ -25,3 +28,6 @@ for run in $(seq "$FIRST" $((FIRST + RUNS - 1))); do
   done
 done
 echo "[$(date -u +%FT%TZ)] sweep: done"
+}
+
+main "$@"; exit

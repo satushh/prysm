@@ -15,8 +15,8 @@ limitations are in [REPORT.md](REPORT.md).
 | `scripts/net.sh` | Fixed sparse topology, latency, jitter, bandwidth and loss between beacon nodes, by node index. |
 | `scripts/run.sh` | One run of one arm: launch, shape, three scenario windows, collection, teardown. |
 | `scripts/sweep.sh` | Every arm, several runs each, interleaved. |
-| `scripts/analyze.py` | Raw output to CSVs, tables and CDF plots. |
-| `data/` | CSVs and plots of the report. |
+| `scripts/analyze.py` | Raw output to CSVs, tables and the figure of the report. |
+| `data/` | CSVs, tables and figure of the report. |
 
 ## Requirements
 
@@ -77,7 +77,7 @@ A smoke run with short windows: `WARMUP=6 WINDOW=10 ec-experiment/scripts/run.sh
 ### 4. The analysis
 
 ```sh
-uv run --with matplotlib python3 ec-experiment/scripts/analyze.py "$OUT" ec-experiment/data --plots
+uv run --with matplotlib python3 ec-experiment/scripts/analyze.py "$OUT" ec-experiment/data --figure
 ```
 
 ## What a run does
