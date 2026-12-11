@@ -239,6 +239,24 @@ def load_run(run_dir):
     return meta, publications, received, incomplete, duties
 
 
+def hop_distances(nodes, offsets):
+    """Returns the number of hops between every two nodes of the topology of net.sh: node i is linked to i +- offsets."""
+    n = len(nodes)
+    distances = {}
+    for a in nodes:
+        seen, queue = {a: 0}, [a]
+        while queue:
+            x = queue.pop(0)
+            for o in offsets:
+                for y in ((x - 1 + o) % n + 1, (x - 1 - o) % n + 1):
+                    if y not in seen:
+                        seen[y] = seen[x] + 1
+                        queue.append(y)
+        for b, d in seen.items():
+            distances[(a, b)] = d
+    return distances
+
+
 def ms(a, b):
     if a is None or b is None:
         return ""
@@ -251,6 +269,7 @@ def run_rows(arm, run, run_dir):
     withholders = {int(n) for n in meta.get("withhold", "").split(",") if n}
     genesis_ns = meta["genesis_time"] * 10**9
     slot_ns = meta["slot_seconds"] * 10**9
+    hops = hop_distances(nodes, [int(o) for o in meta["offsets"].split()])
 
     aggregate_rows, publication_rows = [], []
     for p in publications:
@@ -284,6 +303,7 @@ def run_rows(arm, run, run_dir):
                 "slot": p["slot"],
                 "origin": p["node"],
                 "node": node,
+                "hops": hops.get((p["node"], node), ""),
                 "node_withholds": int(node in withholders),
                 "proof_bytes": p["proof_bytes"],
                 "header_ms": "",
@@ -601,6 +621,23 @@ def summarize(aggregates, publications, slots, counters, blocks, coverage, dest)
             )
         lines.append("")
 
+        lines += [
+            "The same latency to the whole proof, by the number of hops between the aggregator and the node, as p50 / p95 in ms:",
+            "",
+            "| Arm | 1 hop | 2 hops | 3 hops |",
+            "|---|---:|---:|---:|",
+        ]
+        for arm in arms:
+            rows = [r for r in agg_s if r["arm"] == arm]
+            if not rows:
+                continue
+            cells = []
+            for h in (1, 2, 3):
+                at = numbers([r for r in rows if r["hops"] == h], "rebuilt_ms")
+                cells.append(f"{fmt(percentile(at, 50))} / {fmt(percentile(at, 95))}")
+            lines.append(f"| {ARM_TITLES[arm]} | " + " | ".join(cells) + " |")
+        lines.append("")
+
         slot_s = [r for r in slots if r["scenario"] == scenario]
         lines += [
             "Per slot (one committee, four aggregators staggered by 600 ms): aggregates published, and the time until a node",
@@ -664,6 +701,27 @@ def summarize(aggregates, publications, slots, counters, blocks, coverage, dest)
                 )
             lines.append("")
 
+            lines += [
+                "Per published aggregate, summed over the ten nodes: bytes on the aggregate topic, chunks a node received",
+                "(new before it rebuilt the proof / new after / already held), and request timeouts:",
+                "",
+                "| Arm | Aggregates | kB per aggregate | of which chunks / announcements / requests, kB | Chunks received per node: kept / surplus / duplicate | Request timeouts per aggregate |",
+                "|---|---:|---:|---:|---:|---:|",
+            ]
+            for arm in arms:
+                rows = [r for r in cnt_s if r["arm"] == arm and r["tx_chunk_bytes"] != ""]
+                published = sum(r["published"] for r in slot_s if r["arm"] == arm)
+                if not rows or not published:
+                    continue
+                total = lambda field: sum(float(r[field]) for r in rows if r[field] != "")
+                chunk, announce, request = total("tx_chunk_bytes"), total("tx_announce_bytes"), total("tx_request_bytes")
+                nodes = len({r["node"] for r in rows})
+                lines.append(
+                    f"| {ARM_TITLES[arm]} | {published} | {fmt((chunk + announce + request) / published / 1000)} | {fmt(chunk / published / 1000)} / {fmt(announce / published / 1000, 1)} / {fmt(request / published / 1000, 1)} | "
+                    f"{fmt(total('chunks_kept') / published / nodes, 1)} / {fmt(total('chunks_surplus') / published / nodes, 1)} / {fmt(total('chunks_duplicate') / published / nodes, 1)} | {fmt(total('request_timeouts') / published, 1)} |"
+                )
+            lines.append("")
+
     with open(os.path.join(dest, "summary.md"), "w") as f:
         f.write("\n".join(lines) + "\n")
     return lines
@@ -686,8 +744,8 @@ def write_csv(path, rows):
 # The figure of the report. Three series: the fixed order of the first three categorical slots of a palette
 # checked for colour-blind separation on every pair, as the panels are small multiples.
 FIGURE_SERIES = [
-    ("A", "No erasure coding", "#257de0"),
-    ("B32", "Erasure coding, any 32 of 64 chunks", "#f47230"),
+    ("A", "WAP, no erasure coding", "#257de0"),
+    ("B32", "WAP + erasure coding (any 32 of 64 chunks)", "#f47230"),
     ("D", "Gossipsub, whole proof", "#00b894"),
 ]
 FIGURE_NAME = "ec-vs-no-ec-vs-gossipsub.png"
@@ -730,7 +788,7 @@ def figure(coverage, dest):
     xmax = max(1.0, max(percentile(values, 99) for values, _ in series.values() if values))
     xmax = float(math.ceil(xmax))
 
-    fig, axes = plt.subplots(1, len(scenarios), figsize=(4.1 * len(scenarios), 6.0), sharex=True, sharey=True)
+    fig, axes = plt.subplots(1, len(scenarios), figsize=(4.1 * len(scenarios), 6.8), sharex=True, sharey=True)
     if len(scenarios) == 1:
         axes = [axes]
 
@@ -783,13 +841,26 @@ def figure(coverage, dest):
     fig.suptitle("Time for a node to hold a verified aggregate of the slot", x=0.012, y=0.975, ha="left", fontsize=13, fontweight="bold", color=INK)
     fig.text(
         0.012,
-        0.915,
+        0.922,
         "Share of (slot, node) pairs where the node holds a verified aggregate proof of the slot's committee, against the time since the first aggregator published. Dot: the median.",
         ha="left",
         fontsize=9.5,
         color=INK_SECONDARY,
     )
-    fig.subplots_adjust(left=0.065, right=0.985, top=0.81, bottom=0.34, wspace=0.07)
+    runs = len({(r["arm"], r["run"]) for r in coverage if r["arm"] == FIGURE_SERIES[0][0]})
+    slots = len({(r["run"], r["slot"]) for r in coverage if r["arm"] == FIGURE_SERIES[0][0] and r["scenario"] == scenarios[0]})
+    fig.text(
+        0.012,
+        0.02,
+        "WAP: WOOF over Waggle, announce and pull. Each scenario adds to the one before it.\n"
+        f"{runs} runs of {slots // max(runs, 1)} slots per panel and series; 10 nodes with 4 peers each, 50 to 150 ms one-way delay, 50/100 Mbit/s, real proofs of about 162 kB.",
+        ha="left",
+        va="bottom",
+        fontsize=8.5,
+        color=INK_SECONDARY,
+        linespacing=1.5,
+    )
+    fig.subplots_adjust(left=0.065, right=0.985, top=0.825, bottom=0.41, wspace=0.07)
     path = os.path.join(dest, FIGURE_NAME)
     fig.savefig(path, dpi=170, facecolor="white")
     plt.close(fig)

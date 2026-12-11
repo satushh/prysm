@@ -62,7 +62,7 @@ build ../prysm-pq-devnet-2-gossipsub gossipsub
 ### 3. The runs
 
 ```sh
-export OUT=$PWD/../ec-experiment-out/sweep   # Raw output, about 60 MB per run. Not committed.
+export OUT=$PWD/../ec-experiment-out/sweep   # Raw output, 25 to 55 MB per run. Not committed.
 
 # One run of one arm: about 28 minutes (22 for arm D, which has no withholding scenario).
 ec-experiment/scripts/run.sh B32 run1
@@ -70,6 +70,8 @@ ec-experiment/scripts/run.sh B32 run1
 # The sweep of the report: arms A, B32, C and D, three runs each.
 ec-experiment/scripts/sweep.sh A B32 C D
 ```
+
+Other arms: `C32` (pushes with erasure coding), `B48` (48 data chunks) and `A2` (WAP with two requests per peer).
 
 A smoke run with short windows: `WARMUP=6 WINDOW=10 ec-experiment/scripts/run.sh A smoke1`.
 `KEEP=1` leaves the network up after a run; remove it with `kurtosis enclave rm -f ec-<arm>-<run>`.
