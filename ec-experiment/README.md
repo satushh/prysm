@@ -72,6 +72,16 @@ ec-experiment/scripts/sweep.sh A B32 C D
 ```
 
 Other arms: `C32` (pushes with erasure coding), `B48` (48 data chunks) and `A2` (WAP with two requests per peer).
+A `w<n>` suffix sets the number of chunks requested from a peer at a time, 1 by default: `Aw64`, `B32w64`, `Cw64`
+and `C32w64` lift the limit.
+
+Another topology: `OFFSETS` lists the distances between linked nodes on the ring of ten (`"1 3"` by default, four
+peers per node). `OFFSETS="1 2 3 4 5"` links every node to the nine others, as in the sensitivity runs of the report:
+
+```sh
+OUT=$PWD/../ec-experiment-out/sweep-deg9 OFFSETS="1 2 3 4 5" FIRST=1 RUNS=1 ec-experiment/scripts/sweep.sh D B32 B32w64 C32w64
+uv run --with matplotlib python3 ec-experiment/scripts/analyze.py "$PWD/../ec-experiment-out/sweep-deg9" ec-experiment/data/nine-peers
+```
 
 A smoke run with short windows: `WARMUP=6 WINDOW=10 ec-experiment/scripts/run.sh A smoke1`.
 `KEEP=1` leaves the network up after a run; remove it with `kurtosis enclave rm -f ec-<arm>-<run>`.
@@ -92,6 +102,7 @@ uv run --with matplotlib python3 ec-experiment/scripts/analyze.py "$OUT" ec-expe
    up and 100 Mbit/s down, two nodes at 1 Gbit/s. Beacon-to-execution and validator traffic is not shaped.
 3. Measures three windows of 30 slots back to back: latency and bandwidth only, then with 1% loss, then with
    nodes 4 and 9 withholding the chunks of other nodes (`--woof-debug-withhold-chunks`, from a set slot).
-   Counters are read 6.5 s into the first slot of a window and of the slot after its last.
+   Counters are read 6.5 s into the first slot of a window and of the slot after its last. After each window the
+   head, the peers and the transports of the connections of every node go to `health-<scenario>.txt`.
 4. Saves the telemetry events, the counters, the shaped bytes of every node and the beacon node logs, and removes
    the network.

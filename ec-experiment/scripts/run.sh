@@ -13,6 +13,10 @@
 #   C32  WOOF with pushes + erasure coding, 32 data chunks   tag waggle
 #   D    gossipsub, whole proof (pq-devnet-2)                tag gossipsub
 #   A2   WAP, two requests per peer (control)                tag wap-ec
+#   Aw<n>    Arm A with n chunks requested from a peer at a time (default 1), for example Aw64
+#   B32w<n>  Arm B32 with n chunks requested from a peer at a time, for example B32w64
+#   Cw<n>    Arm C with n chunks requested from a peer at a time
+#   C32w<n>  Arm C32 with n chunks requested from a peer at a time
 #
 # Scenarios, cumulative, WINDOW slots each: latency (latency, jitter and bandwidth), loss (+1% loss),
 # withhold (+ the WITHHOLD nodes stop sending the chunks of other nodes). Gossipsub has no withhold scenario.
@@ -62,6 +66,10 @@ case "$ARM" in
   C32) tag=waggle; ec=32 ;;
   D) tag=gossipsub; SCENARIOS=${SCENARIOS/withhold/}; WITHHOLD="" ;;
   A2) bn_flags+=(--bn-flag=--woof-max-requests-per-peer=2) ;;
+  Aw[0-9]*) bn_flags+=(--bn-flag=--woof-max-requests-per-peer="${ARM#Aw}") ;;
+  B32w[0-9]*) ec=32; bn_flags+=(--bn-flag=--woof-max-requests-per-peer="${ARM#B32w}") ;;
+  Cw[0-9]*) tag=waggle; bn_flags+=(--bn-flag=--woof-max-requests-per-peer="${ARM#Cw}") ;;
+  C32w[0-9]*) tag=waggle; ec=32; bn_flags+=(--bn-flag=--woof-max-requests-per-peer="${ARM#C32w}") ;;
   *) echo "unknown arm $ARM" >&2; exit 1 ;;
 esac
 
@@ -155,13 +163,16 @@ snapshot() {
   log "snapshot $1"
 }
 
-# health: the head slot and the peers of every node.
+# health: the head slot and the peers of every node, and how many of its connections are QUIC and TCP: libp2p picks
+# the transport of a connection, and a lost packet stalls every stream of a TCP connection.
 health() {
-  local i c hp line
+  local i c hp line addrs
   for i in $(seq 1 "$N"); do
     c=${containers[$((i-1))]}
     hp=$(http_port "$c")
+    addrs=$(curl -s --max-time 3 "localhost:$hp/eth/v1/node/peers?state=connected" | jq -r '.data[].last_seen_p2p_address' 2>/dev/null || true)
     line="node $i head=$(curl -s --max-time 3 "localhost:$hp/eth/v1/node/syncing" | jq -r '.data.head_slot') peers=$(curl -s --max-time 3 "localhost:$hp/eth/v1/node/peer_count" | jq -r '.data.connected')"
+    line="$line quic=$(grep -c quic <<<"$addrs" || true) tcp=$(grep -c '/tcp/' <<<"$addrs" || true)"
     echo "$line" >> "$OUT/health-$1.txt"
   done
   log "health $1: $(awk '{print $3, $4}' "$OUT/health-$1.txt" | sort | uniq -c | tr '\n' ';')"
