@@ -342,6 +342,8 @@ def arm_title(arm):
             options.append(f"{o[1:]} requests per peer")
         elif o.startswith("s"):
             options.append(f"{o[1:]} spare requests")
+        elif o == "p":
+            options.append("every aggregator publishes")
     return f"{arm}: {profile}" + (", " + ", ".join(options) if options else "")
 
 

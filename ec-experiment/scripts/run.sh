@@ -32,6 +32,8 @@
 #   -w<n>                 n chunks requested from a peer at a time, for example B32-a6-w64
 #   -s<n>                 with erasure coding, n chunks requested beyond those a node still needs
 #                         (--woof-ec-request-surplus), for example B32-s2
+#   -p                    every aggregator publishes, covered or not (--pq-debug-publish-covered-aggregates): the
+#                         same number of aggregates per slot on every arm, for example B32-p and D-p
 #
 # Environment:
 #   PKG          Patched copy of ethereum-package@pq (see README.md). Required.
@@ -41,6 +43,8 @@
 #   WARMUP WINDOW GAP   Slots before the first window, per window, and between windows (default 8, 30, 2).
 #   SCENARIOS    Default "latency loss withhold".
 #   LOG_LEVEL    Default info.
+#   TAG GOSSIP_TAG   With MODEL=devnet, the image tags of the WOOF arms and of arm D (default devnet and
+#                gossipsub-devnet).
 #   MODEL        star (default) or devnet. With devnet: N (14, 20, 26 or 30: each has its layout below; a node
 #                takes up to 570 MB, so a 16 GB Docker VM holds 20), and to override a layout SMALL_NODES,
 #                LARGE_NODES, RELAYS (supernodes without validators), SCALE, VALIDATORS, VALIDATORS_LARGE and
@@ -110,14 +114,14 @@ ec=0 tag=wap-ec
 bn_flags=()
 if [ "$MODEL" = devnet ]; then
   # A profile, then options separated by dashes.
-  tag=devnet
+  tag=${TAG:-devnet}
   IFS=- read -r -a parts <<< "$ARM"
   case "${parts[0]}" in
     A) ;;
     B32) ec=32 ;;
     C) bn_flags+=(--bn-flag=--woof-push-phase=250ms --bn-flag=--woof-request-delay=100ms) ;;
     C32) ec=32; bn_flags+=(--bn-flag=--woof-push-phase=250ms --bn-flag=--woof-request-delay=100ms) ;;
-    D) tag=gossipsub-devnet ;;
+    D) tag=${GOSSIP_TAG:-gossipsub-devnet} ;;
     *) echo "unknown profile ${parts[0]} of arm $ARM" >&2; exit 1 ;;
   esac
   if [ "$PROOF_BYTES" != 0 ]; then bn_flags+=(--bn-flag=--pq-debug-padded-proofs="$PROOF_BYTES"); fi
@@ -126,6 +130,7 @@ if [ "$MODEL" = devnet ]; then
       a[0-9]*) bn_flags+=(--bn-flag=--woof-announce-peers="${option#a}") ;;
       w[0-9]*) bn_flags+=(--bn-flag=--woof-max-requests-per-peer="${option#w}") ;;
       s[0-9]*) bn_flags+=(--bn-flag=--woof-ec-request-surplus="${option#s}") ;;
+      p) bn_flags+=(--bn-flag=--pq-debug-publish-covered-aggregates) ;;
       *) echo "unknown option $option of arm $ARM" >&2; exit 1 ;;
     esac
   done
