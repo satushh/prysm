@@ -233,9 +233,18 @@ queue is 1,000 packets per direction (both from the source of Brakebear).
       3% for the cap.
 - [x] 12 A short post, `post/README.md` with its two figures, published at the user's word as the public
       repository `satushh/woof-devnet-model`. The branch itself is not pushed.
+- [x] 13 A third independent review, on whether this supports a pull request against the EIP (2026-12-12): the
+      numbers of section 10 and of the post reproduce, seven sentences were corrected, and the answer is not yet,
+      for either change. The report has it as "Is this enough for a pull request against the EIP?".
 
 Not run, and named in the report as still to measure: erasure coding with 2 requests per peer, with one spare
 request, and with spare requests at a higher limit, and the cap as written with a higher limit.
+
+What would make a pull request defensible, in order: the cap as written with limits of 2, 4, 8 and 64 and a serving
+side that applies the limit (the engine serves whatever it is asked for, `beacon-chain/p2p/woof/dissemination.go:88`),
+with a record of what each node serves; small nodes as publishers with proofs of full size; the 8-peer comparison
+at equal publication counts with more than one run. For erasure coding: the code fixed independently of the
+library, test vectors, and a way for a network to switch to it.
 
 Every sweep has ended. If that session is gone: the raw output of every finished run is under `../ec-experiment-out/` (`devnet20`,
 `devnet14`, `devnet20-nojitter`, `devnet20-longqueue`), a run is finished when its `run.log` ends with `done:`, and

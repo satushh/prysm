@@ -31,12 +31,13 @@ A median is over the pairs of every run of an arm. A percentage compares two suc
 3. **The rule that neither change touches moves the most.** A node may ask a peer for one chunk of an aggregate at a
    time. With that limit at 64 and nothing else changed, a small node needs 72% less time and its uplink drops 99%
    fewer packets. The commit that adds the cap keeps the limit at one. With a large limit this engine asks one
-   peer for many chunks in one message, and where every node is linked that peer can be the publisher itself. That
-   is not what makes the effect: with 8 peers per node, so that two nodes in five are peers of the publisher as on
-   a devnet, the limit at 64 still takes 64% off.
-4. **With erasure coding a limit of four did as well as 64 did with plain chunks**, and nearly as well with 8
-   peers per node: 59% against 64%. At one request per peer, two spare requests, which only a coded proof can use,
-   took a supernode from 0.62 s to 0.39 s.
+   peer for many chunks in one message, and where every node is linked that peer can be the publisher itself. A
+   large effect does not need that: with 8 peers per node, so that two nodes in five are peers of the publisher as
+   on a devnet, the limit at 64 still takes 64% off. What the runs do not measure is the other side of the rule:
+   the limit bounds what a node has to serve, and this engine serves whatever it is asked for.
+4. **With erasure coding a limit of four did as well as 64 did with plain chunks** where every node is linked, and
+   less well with 8 peers per node: 59% against 64%, 1.13 s against 0.99 s. At one request per peer, two spare
+   requests, which only a coded proof can use, took a supernode from 0.62 s to 0.39 s.
 5. **The cap and the limit have to be judged together.** With plain chunks and 64 requests per peer, the cap at two
    peers per round cost a small node 16% and a supernode 78%.
 6. **Gossipsub** is the fastest for a supernode (0.12 s) and has the worst tail for a small node: 4.8 s at the 95th
@@ -45,7 +46,9 @@ A median is over the pairs of every run of an arm. A percentage compares two suc
 These are numbers of a model with 19 peers per node, every node linked to every other, where a devnet node has
 about 70 peers among 182 nodes. A second scale of 14 nodes, and a network where each node has 8 peers, gave the
 same order of the three levers for a small node, and the gain of erasure coding survived two changes to the
-shaper. The sizes will differ on a devnet: "How far this carries" says where and why.
+shaper. The sizes will differ on a devnet: "How far this carries" says where and why. It is not yet enough to put
+a value for the limit, or a text for erasure coding, to the EIP: "Is this enough for a pull request against the
+EIP?" says what is missing.
 
 ## The figure
 
@@ -498,10 +501,10 @@ Change against `C`:
 Gossipsub sends the whole proof to the peers of its mesh. A supernode holds an aggregate after 0.12 s, eight times
 sooner than with WOOF. The price is bytes: 7.74 MB on the topic per aggregate, 136 copies of each aggregate where
 19 nodes need one each, against 1.84 MB for `A`. A supernode can pay it. A small node cannot. Its median, 1.21 s,
-is better than under WOOF as specified, but its uplink is 87% used on average over the slot, its 95th percentile
-is 4.82 s, 6.7% of its aggregates are not there when the next slot starts, and it finishes applying a block 1.4 s
-into the slot, against 0.6 s under WOOF. Fewer aggregates are published, 1.02 per committee, because the second
-aggregator of a committee nearly always holds the first aggregate in time.
+is better than under WOOF with one request per peer, but its uplink is 87% used on average over the slot, its 95th
+percentile is 4.82 s, 6.7% of its aggregates are not there when the next slot starts, and it finishes applying a
+block 1.4 s into the slot, against 0.6 s under WOOF. Fewer aggregates are published, 1.02 per committee, because
+the second aggregator of a committee nearly always holds the first aggregate in time.
 
 WOOF does not need to lose that race by much. With erasure coding and four requests per peer it is 0.17 s behind
 gossipsub on a supernode (0.29 s against 0.12 s) and far ahead on a small node, 0.79 s against 1.21 s at the
@@ -596,21 +599,23 @@ With a queue ten times as long, 2,714 packets:
 
 In every run above each node is a peer of every other, so every node is a peer of the publisher. On a devnet two
 nodes in five are. Here each node keeps 8 of its 19 peers, chosen so that any two nodes are two hops apart at
-most: 42% of the nodes are peers of a publisher. Rates, queues and proofs stay as with 19 peers, so that only the
-links change. One run each.
+most: 8 of the 19 other nodes, 42%, are peers of a publisher. Rates, queues and proofs stay as with 19 peers, so
+that only the links change. That changes more than who is next to the publisher: it pushes its 128 chunk copies
+to 8 peers, 16 each, and a node has 8 peers to ask, not 19. One run each.
 
 The levers keep their order and most of their size. 64 requests per peer take 64% off the time of a small node,
 where it was 72% with every node linked. Erasure coding takes 42% off, where it was 49%, and erasure coding with
-four requests per peer 59%, where it was 72%. So the effect of the request limit is not owed to every node being
-a peer of the publisher: with three nodes in five two hops away it is nearly as large.
+four requests per peer 59%, where it was 72%. So a large effect of the request limit does not need every node to
+be a peer of the publisher: with 11 of the 19 other nodes two hops away it is nearly as large. How much of the
+72% that adjacency adds, the runs do not separate.
 
 Two things change. Plain chunks with 64 requests per peer are now ahead of erasure coding with four, 0.99 s
 against 1.13 s for a small node, where the two were level. And the cap gives a small node 3%, not 15%, though its
-queue still drops 60% fewer packets: a node with 8 peers has less to announce, and the queue of a small node drops
-a quarter of what it drops with 19 peers.
+queue still drops 60% fewer packets: a node with 8 peers has less to announce, the queue of a small node drops a
+quarter of what it drops with 19 peers, and two of 8 peers per round is a milder cap than two of 19.
 
-With fewer peers to pull from, the protocol as specified is slower for the well connected: a supernode needs
-1.45 s, not 0.93 s.
+With fewer peers to pull from, plain chunks at one request per peer (`A`) are slower for the well connected: a
+supernode needs 1.45 s, not 0.93 s.
 
 |  | Runs | Small nodes | Large nodes | Supernodes | All nodes | Small nodes without one when the next slot starts | Packets a small node's uplink drops per slot | Aggregates per committee |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -654,15 +659,18 @@ show it, why. The sizes should not be quoted for a devnet.
   the queue of the shaper counts packets. The request timeout grows with the chunk: 514 ms and 527 ms here for
   plain and coded chunks, 550 ms and 600 ms at full size.
 - **The cap, in particular.** A small node sends 3,653 announcements per slot, and its uplink is offered 11,456
-  packets. The two are counted at different places, the engine and the kernel, so the share is rough: a third.
-  With 70 peers it would be larger. That does not make the measured gain a lower bound: a queue that overflows
-  does not answer in proportion, and the model may sit closer to that edge than a devnet node, or further.
+  packets. The first counts messages of the engine and the second packets of the kernel, sent or dropped, so their
+  ratio does not say which share of the queue announcements take. With 70 peers a node has more peers to announce
+  to. That does not make the measured gain a lower bound: a queue that overflows does not answer in proportion,
+  and the model may sit closer to that edge than a devnet node, or further.
 - **The request limit, in particular.** Where every node is a peer of the publisher, a node with 64 requests per
-  peer can take a whole proof from the publisher in one round trip. Section 10 unlinks most of them, and the
+  peer can take a whole proof from the publisher in one round trip. Section 10 unlinks most of them, and a large
   effect stays: 64% against 72%. The first experiment, ten nodes with four peers each and up to three hops, found
-  the same: 2.93 s to 0.69 s. What stays unknown is the size with 70 peers. And one cost is understated here: on a
-  devnet a publisher has 70 peers to serve with proofs of full size, 14 MB at once, which takes a supernode 0.1 s
-  and a small node 7 s. Here it is 1 MB, 2 s for a small node (section 5).
+  the same: 2.93 s to 0.69 s. With 70 peers more than the size is open: a node can then ask 70 peers for a chunk
+  each, which may leave a higher limit less to gain, and whether the limit is still the largest of the three
+  levers there is not shown. And one cost is understated here, the one the limit is there for: on a devnet a
+  publisher has 70 peers to serve with proofs of full size, 14 MB at once, which takes a supernode 0.1 s and a
+  small node 7 s. Here it is 1 MB, 2 s for a small node (section 5), and the engine never refuses a request.
 - **Validators.** Committees of one or two: an aggregate carries one or two signatures, and suppression has one
   later aggregator to act on, not three.
 - **Padded proofs.** The model leaves out what leanVM costs: proving, merging and verifying a proof. On a devnet
@@ -670,8 +678,9 @@ show it, why. The sizes should not be quoted for a devnet.
 - **One client, one machine.** Prysm only. The execution clients and what else shares an uplink on a devnet host
   are not shaped here. The round trips between regions are public figures.
 - **Statistics.** Three runs of 32 slots for the two by two and gossipsub, one or two for the rest. The runs of an
-  arm are 1% to 6% apart for small nodes, gossipsub aside (1.48, 1.07 and 1.08 s). A difference of a few percent
-  between two arms is within that. The pairs of a slot share its burst: they are not independent samples.
+  arm are 1% to 6% apart for small nodes, gossipsub aside (1.48, 1.07 and 1.08 s), and up to 10% for supernodes
+  (`B32`: 0.59 s to 0.65 s). A difference of a few percent between two arms is within that. The pairs of a slot
+  share its burst: they are not independent samples.
 
 ## What to do
 
@@ -679,12 +688,14 @@ show it, why. The sizes should not be quoted for a devnet.
    uplinks of small nodes drop far fewer packets. In this model it costs supernodes, and the median over all
    nodes, 3% to 11%. For the push branch the model gives no reason: no time gained for a small node, a quarter
    lost for a supernode.
-2. **Reopen `MAX_REQUESTS_PER_PEER`.** The commit closes that question, and in both experiments it is the lever
-   with the largest effect, and it holds where most nodes are two hops from the publisher. Eight requests per peer
-   already took 57% off the time of a small node and three quarters off what its uplink drops. The runs do not say which value is right. What a reopened question has to
-   cover: what the serving side accepts, clients with different values, how requests spread over peers, and what a
-   publisher with a slow uplink can bear. A small value is the safe direction: a large one lets every peer ask the
-   publisher for the whole proof.
+2. **Reopen `MAX_REQUESTS_PER_PEER`.** Until the commit that adds the cap, the EIP listed the dissemination
+   parameters among its open questions as "not tuned for proofs", and named this limit. The commit removes that
+   bullet and keeps the limit at one. In both experiments it is the lever with the largest effect, and it holds
+   where most nodes are two hops from the publisher. Eight requests per peer already took 57% off the time of a
+   small node and three quarters off what its uplink drops. The runs do not say which value is right. What a
+   reopened question has to cover: what the serving side accepts, clients with different values, how requests
+   spread over peers, and what a publisher with a slow uplink can bear. A small value is the safe direction: a
+   large one lets every peer ask the publisher for the whole proof.
 3. **Test erasure coding on a devnet.** It changes the root an aggregator signs, so every client needs it. Measured
    here with it: one, four and 64 requests per peer, and two spare requests at one request per peer. Still to
    measure: two requests per peer, one spare request, and spare requests with a higher limit.
@@ -693,10 +704,38 @@ show it, why. The sizes should not be quoted for a devnet.
 5. **Ask for one sentence in the EIP**: whether a `have` sent with a request counts against `ANNOUNCE_PEERS`.
 6. **Measure on a devnet** what "To confirm on a devnet" lists, before quoting any size from this report.
 
+## Is this enough for a pull request against the EIP?
+
+Not yet, for either change. The question was put to a third independent review (below), with the EIP at the head
+of its pull request (ethereum/EIPs#12792, a draft, commit `2d8a596`) and every comment made on it.
+
+- **The request limit.** The author gave his reason for a limit of one on the pull request: a node that announced
+  to 100 peers can be asked for one chunk by each, and no more. The runs here show what a higher limit gives the
+  node that asks. They do not show what it costs the node that serves. The engine serves whatever it is asked for
+  (`beacon-chain/p2p/woof/dissemination.go:88`), a node has 19 peers at most, a proof is 54 kB where a devnet
+  has 200 kB or more, and small nodes published five of the 1,024 first aggregates of the `A-w64` runs and one in
+  the `B32-w4` runs. No higher limit was run with the cap as written. That supports asking for the question to be
+  reopened. It does not give a value to put in place of one.
+- **Erasure coding.** The EIP already names it as a possible extension. This branch has an answer to most of what
+  a design for several clients must fix: the layout of the data chunks
+  (`beacon-chain/core/pq/proof_chunks_coding.go:106`), the check of a rebuilt proof against the signed root
+  (`beacon-chain/core/pq/proof_chunks_coding.go:136`), and what a node serves once it rebuilt a proof
+  (`beacon-chain/p2p/woof/woof.go:381`). Two things it lacks. The code is the default matrix of one library
+  (`beacon-chain/core/pq/proof_chunks_coding.go:89`), which binds no other client, and no test vector pins it.
+  And a network has no way to switch to it: every node sets a flag. That is a proposal of its own, larger than a
+  patch to someone else's draft.
+- **What fits the evidence now** is a comment to the authors that links the post, takes up the serving concern,
+  and asks which comparison with a serving side that applies the limit they would want to see.
+
+What would change this, in order. First, the cap as written with limits of two, four, eight and 64, a serving side
+that applies the limit, and a record of what each node serves and when. Second, small nodes as publishers, with
+proofs of full size. Third, the comparison with 8 peers per node at equal publication counts, with more than one
+run. No run on one machine gives 70 peers to serve, several clients, or leanVM sharing the CPU.
+
 ## Independent reviews
 
-Codex (gpt-6-astra) reviewed this work twice on 2026-12-12, read-only, in a copy of the branch. Prompts, answers
-and materials are in `../ec-experiment-out/review-2026-12-12/`.
+Codex (gpt-6-astra) reviewed this work three times on 2026-12-12, read-only, in a copy of the branch. Prompts,
+answers and materials are in `../ec-experiment-out/review-2026-12-12/`.
 
 **The method and the first results.** It recomputed the medians of the small nodes for `A`, `A-a2` and `B32` from
 the raw telemetry of two runs with its own parser and found the same values, and the same 73% for the drops. It
@@ -720,6 +759,18 @@ result, with the full connectivity of the model, and for the recommendations to 
 were run. Sections 4, 5 and 8, the answer and "What to do" were rewritten for it.
 
 Both reviews named the full linking of the model as its largest unknown. Section 10 was run after them.
+
+**Whether this supports a pull request.** With the EIP and the comments on its pull request before it, it parsed
+30 runs again with its own code: the five with 8 peers per node and the 25 behind the post. Every number of
+section 10 and of the post agrees, with the 16 bars and the 36 medians and 95th percentiles of the two figures,
+and the layout with 8 peers has the two hops it claims. It found seven sentences that said more than the runs do,
+all corrected: the baseline was called WOOF as the EIP has it today, though the EIP now has the cap; the spread
+between runs was given without saying that it is the one of small nodes; "42% of the nodes" lacked its
+denominator; the runs with 8 peers were said to show that full linking is not what makes the effect of the
+request limit, where they show that a large effect does not need it; the commit was said to close the question of
+the limit; a share of announcements in the packets of an uplink was still given; and "within 0.2 s of gossipsub"
+did not say that it is at the median. Its answer to the question is the section above. It named what limits the
+result most: nothing here combines 70 peers, proofs of full size and a serving side that applies the limit.
 
 Three things it asked for cannot be done here: a trace of a small node of a devnet to calibrate the model against,
 the same comparison with 70 peers and proofs at full size, and a record of which request brought which chunk.

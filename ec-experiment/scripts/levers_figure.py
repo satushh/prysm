@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Draws the bar chart of the post about the devnet model: how much less time a small node and a supernode need to
-hold a verified aggregate under each change, against WOOF announce and pull as specified.
+hold a verified aggregate under each change, against WOOF announce and pull with one request per peer and no
+announce cap (arm A: EIP-8529 before the commit that adds ANNOUNCE_PEERS).
 
     levers_figure.py <dir> <figure.png> [<dir of the runs with 8 peers per node>]
 
@@ -98,10 +99,10 @@ def main():
     fig.subplots_adjust(left=0.31, right=0.985, top=1 - 1.05 / fig.get_figheight(), bottom=1.25 / fig.get_figheight())
     fig.suptitle("What each change gives a small node and a supernode", x=0.012, y=1 - 0.2 / fig.get_figheight(), ha="left", va="top", fontsize=13, fontweight="bold", color=ink)
     fig.text(0.012, 1 - 0.55 / fig.get_figheight(),
-             "Change of the median time to hold a verified aggregate, against WOOF announce and pull as EIP-8529 has it today.",
+             "Change of the median time to hold a verified aggregate, against WOOF announce and pull with one request per peer and no announce cap.",
              ha="left", va="top", fontsize=9.5, color=ink2)
     fig.text(0.012, 0.03,
-             f"A model of the PQ devnets: 20 Prysm nodes, each linked to the 19 others, shaped as the devnets are, 16 committees per slot. {len(runs[BASE])} runs of 32 slots as specified.\n"
+             f"A model of the PQ devnets: 20 Prysm nodes, each linked to the 19 others, shaped as the devnets are, 16 committees per slot. {len(runs[BASE])} runs of 32 slots of the baseline.\n"
              + note,
              ha="left", va="bottom", fontsize=8.5, color=ink2, linespacing=1.5)
     fig.savefig(dest, dpi=170, facecolor="white")
