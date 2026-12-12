@@ -1,6 +1,7 @@
 # Plan: a testbed that matches the devnets, to measure the announce cap and erasure coding
 
-Written 2026-12-11. Status at the end of this file. Branch `pq-devnet-2-wap-ec`, local only.
+Written 2026-12-11, revised the same day after the first smoke runs. Status at the end of this file. Branch
+`pq-devnet-2-wap-ec`, local only.
 
 ## Goal
 
@@ -16,7 +17,8 @@ The devnet problem to reproduce is the one the cap was proposed for: uplink cong
 ## What the devnets are
 
 From `ethpandaops/pq-devnets` (`md/pq-devnet-3.md`, `md/pq-devnet-4.md`, `network-configs/devnet-3/metadata/config.yaml`,
-`ansible/inventories/devnet-3/group_vars/all/traffic_control.yaml`, `terraform/devnet-2/nodes.tf`) and the EIP.
+`ansible/inventories/devnet-3/group_vars/all/traffic_control.yaml`, `terraform/devnet-2/nodes.tf`), from the shaper
+they run, `ethpandaops/brakebear` (`internal/uplink/render.go`, `internal/uplink/config.go`), and from the EIP.
 
 | | pq-devnet-2, 3 and 4 (same hosts, only the transport differs) |
 |---|---|
@@ -28,6 +30,7 @@ From `ethpandaops/pq-devnets` (`md/pq-devnet-3.md`, `md/pq-devnet-4.md`, `networ
 | Proofs | "A few hundred kilobytes": 200 kB in the EIP's examples, about 360 KiB for 1,400 signatures |
 | Transport | devnet-2 gossipsub, devnet-3 WOOF with pushes (`pq-devnet-2-waggle`), devnet-4 WOOF announce and pull (`pq-devnet-2-wap`, Prysm at `624aa1e`, the base of this branch) |
 | Timing | Aggregates due 7.2 s into the slot, aggregators 600 ms apart, as here |
+| Shaping | Brakebear, on the uplink of each host. Each direction: an HTB class at the rate of the tier, burst 131,072 bytes, over one netem queue of 1,000 packets. The latency of a tier is what it adds to a round trip: half of it, and half the jitter, on each direction. netem delays each packet on its own, so the jitter reorders packets. Supernodes have fq_codel and no netem |
 
 ## Why the testbed of REPORT.md cannot show the problem
 
@@ -37,73 +40,107 @@ From `ethpandaops/pq-devnets` (`md/pq-devnet-3.md`, `md/pq-devnet-4.md`, `networ
 | Small nodes | None: every node at 50 / 100 Mbit/s | The three classes, in the devnet's proportions |
 | Load | 1 committee, at most 4 aggregates per slot | Up to 16 committees per slot |
 | Latency | 50 to 150 ms per node, a star | Region to region, plus the added latency of the class |
+| Queues | Deep enough never to drop | The 1,000 packets of the devnet's shaper |
 | Scenarios | Loss, withholders | Load. The devnets do not inject loss |
 
 ## The devnet model
 
-**Nodes.** 20 Prysm nodes (what the 16 GB Docker VM holds; 30 if it is raised to 24 GB), every node peered with
-every other one, so 19 peers each. WOOF uses all of them and gossipsub picks its mesh of 8, as on the devnet.
-14 supernodes, 3 large, 3 small. Validators: 65 per supernode, 8 per large, 1 per small (937 of the 1,000 keys
-of the Kurtosis key set), which keeps the devnet's shares.
+**Nodes.** 20 Prysm nodes, every node peered with every other one, so 19 peers each. WOOF uses all of them and
+gossipsub picks its mesh of 8, as on the devnet. 14 supernodes, 3 large, 3 small. Validators: 65 per supernode, 8
+per large, 1 per small (937 of the 1,000 keys of the Kurtosis key set), which keeps the devnet's shares. A node
+with its geth and validator client takes about 450 MB, so 20 nodes take 10 GB of the 16 GB Docker VM. The VM also
+runs containers that are not part of this work, so its size stays as it is: 30 nodes made it swap, and a run
+that swaps measures the machine. `scripts/run.sh` has layouts for 14, 20 and 26 nodes (13, 19 and 25 peers), in
+the same shares, each at its own scale.
 
-**Load.** `x_committee_counts: [16]`, so about 29 aggregation duties per slot, which is every validator of the
-slot. That is the devnet's 8-committee stage in duties (32) and under half of its 16-committee stage (64). Lower
-stages with `[4]` and `[1]`. One load level per run: a stage lasts eight epochs
-(`config/params/pq.go:11`), too long to rotate inside a run.
+**Load.** `x_committee_counts: [16]`. With 937 validators a slot has 29 of them, so a committee has about two
+members and as many aggregators: 25 to 27 aggregates per slot are published. That is the devnet's 8-committee stage
+if its four aggregators per committee all publish (32), and its 16-committee stage if suppression works there (16
+to 32). Sixteen committees with so few validators need `TARGET_COMMITTEE_SIZE: 1`, which
+`kurtosis/ethereum-package-committee-size.patch` adds to the generated config. One load level per run: a stage
+lasts eight epochs (`config/params/pq.go:11`), too long to rotate inside a run.
 
-**Scale.** The model is smaller than the devnet in three ways that all lighten the uplink of a node: fewer
-peers (19 against 70), fewer duties per slot (29 against 64) and smaller proofs (163 kB against about 300 kB).
-To keep the load of an uplink where it is on the devnet, every rate is multiplied by a scale L:
+**Proofs.** One machine cannot prove and merge leanVM proofs for 16 committees per slot: with real proofs 20 nodes
+took 1,319% of the 1,400% of CPU there is, a merge took 20 s, and three committees in four got no aggregate. The
+runs use the padded proof backend instead (`beacon-chain/core/pq/proof_padded.go`, `--pq-debug-padded-proofs`):
+the XMSS signatures, verified one by one, padded with random bytes to a fixed size. With it the beacon nodes take
+170% of CPU together.
 
-| Emulated devnet stage | Local committees | Chunk bytes per slot, local / devnet | Announcements, local / devnet | L | Small up / down | Large up / down | Supernode |
-|---|---:|---:|---:|---:|---|---|---|
-| 16 committees | 16 | 0.25 | 0.12 | 0.25 | 3.75 / 12.5 Mbit/s | 12.5 / 25 | 250 |
-| 8 committees | 16 | 0.49 | 0.25 | 0.5 | 7.5 / 25 | 25 / 50 | 500 |
-| 4 committees | 4 | 0.54 | 0.27 | 0.5 | 7.5 / 25 | 25 / 50 | 500 |
+**Scale.** A node has 19 peers here and about 70 on the devnet, and what a node sends in announcements grows with
+its peers. So the model is the devnet shrunk by s = 19 / 70 = 0.27 in every load of a node, and in no time:
 
-Chunk bytes scale with duties and proof size, announcements with duties and peers. At every stage the
-announcements weigh about half of what they do on the devnet relative to the chunks, so the measured effect of the
-cap on congestion is a lower bound. One run at L = 0.125 checks how it grows. Unscaled rates (L = 1) are run once
-as a control: nothing should congest there.
+| | Devnet | Model |
+|---|---|---|
+| Peers of a node | About 70 | 19 |
+| Proof | 200 kB | 54,272 bytes |
+| Small node, down / up | 50 / 15 Mbit/s | 13.6 / 4.07 Mbit/s |
+| Large node, down / up | 100 / 50 Mbit/s | 27.1 / 13.6 Mbit/s |
+| Supernode | 1 Gbit/s | 271 Mbit/s |
+| Queue of a direction | 1,000 packets | 271 packets |
+| Burst of the shaper | 131,072 bytes | 35,572 bytes |
+| Latency, jitter, timers of WOOF, slot | As they are | As they are |
+| Aggregates per slot | 16 to 64 at the last two stages | 25 to 27 |
 
-**Latency.** Each node is placed in one of the ten regions, in turn. The one-way delay of a pair is half the
-round trip between their regions (table in `scripts/net.sh`, public figures, to be replaced by measured ones),
-plus the added latency and jitter of the class of the sender. Shaped per destination on egress, with the rate cap
-of the class on the whole uplink and on the downlink.
+Announcements, chunks and blocks then weigh on a link what they weigh on the devnet, and a proof takes as long to
+cross a link. Three things do not shrink:
+
+- **Requests and acknowledgements.** A proof is 64 chunks at any size, so a node sends 64 requests per aggregate
+  and acknowledges 64 chunk packets, where a devnet node at this scale would send 17. The queue of the shaper
+  counts packets, so this matters: of the packets a small node offers its uplink, a third are announcements here
+  (measured), against more than half at 70 peers (computed). The model therefore understates what the cap takes
+  off an uplink.
+- **Parallel pulls.** With 70 peers and one request per peer, a node can ask for all 64 chunks at once. With 19
+  it needs four round trips for 64 chunks and two for the 32 of a coded proof. The model therefore overstates
+  what erasure coding gains.
+- **The Merkle branch.** A plain chunk is 848 bytes here and its branch 192, so the plain arms pay more overhead
+  per byte than on the devnet, and more than the coded arms (1,696 bytes a chunk).
+
+All three fade as the number of nodes grows, so the same arms run at 14, 20 and 26 nodes: the trend over the three
+scales says which way, and roughly how far, a number moves on the way to 70 peers. A run at 60 nodes would need a
+32 GB Docker VM.
+
+**The cap at this scale.** Six peers per round are a twelfth of 70 peers and a third of 19. The arms `-a6` run the
+proposal as written, the arms `-a2` run it at the devnet's ratio: 2 of 19 per round, ten rounds to tell every
+peer, against twelve on the devnet. At 14 nodes that is `-a1`, at 26 nodes `-a2`.
+
+**Shaping.** As Brakebear does it, in three stages per packet (`scripts/net.sh`): the uplink of the sender (HTB at
+its rate over a netem queue with half the added latency and jitter of its class), the path (half the round trip
+between the regions of the two nodes, table in `scripts/net.sh`), and the downlink of the receiver (as the
+uplink). Each node is placed in one of the ten regions, in turn.
 
 **No loss, no withholders** in the main runs. Both stay available as options.
 
 ## Arms
 
-One image for every WOOF arm, so that an arm is a set of flags. New hidden flags on the beacon node:
+One image for every WOOF arm, so that an arm is a set of flags. Hidden flags on the beacon node:
 `--woof-announce-peers` (0 keeps today's rule: every peer at once), `--woof-push-phase` and
 `--woof-request-delay` (the push profile on the WAP image).
 
-| | Announce to all peers (today) | Announce to 6 per round (the proposal) |
-|---|---|---|
-| WAP, plain chunks | `A` (what devnet-4 would run) | `A-a6` |
-| WAP, erasure coding | `B32` | `B32-a6` |
-| Pushes, plain chunks | `C` (what devnet-3 runs) | `C-a6` |
-| Pushes, erasure coding | `C32` | `C32-a6` |
+| | Announce to all peers (today) | Announce to 6 per round (the proposal as written) | Announce to 2 per round (the proposal at the devnet's ratio) |
+|---|---|---|---|
+| WAP, plain chunks | `A` (what devnet-4 would run) | `A-a6` | `A-a2` |
+| WAP, erasure coding | `B32` | `B32-a6` | `B32-a2` |
+| Pushes, plain chunks | `C` (what devnet-3 runs) | `C-a6` | `C-a2` |
+| Pushes, erasure coding | `C32` | `C32-a6` | `C32-a2` |
 
-Plus `D`, gossipsub (devnet-2), as the baseline. Then, on the two WAP arms with the cap, the request limit
-lifted (`w64`), since REPORT.md found it to be the bottleneck of pulling with few peers.
+Plus `D`, gossipsub (devnet-2), as the baseline. Then, on the WAP arms, the request limit lifted (`-w64`), since
+REPORT.md found it to be the bottleneck of pulling with few peers.
 
-Order: the four WAP arms, gossipsub, the four push arms, then the request limit. One run each first (about
-20 minutes a run), then two more of each arm that matters.
+Order: the six WAP arms and gossipsub, three runs each, interleaved. Then the push arms, the other scales, and the
+request limit. A run takes about 12 minutes with a window of 32 slots, one epoch.
 
 ## What is measured
 
-Per node class (small, large, supernode) and per committee:
+Per node class (small, large, supernode) and per committee (`scripts/analyze_devnet.py`):
 
-- Messages and bytes sent by kind (announcement, request, chunk) per aggregate and per slot: the `woof_*`
-  counters, and for gossipsub its traffic telemetry.
-- The uplink: bytes of every kind (`tc` class counters), backlog and drops of its queue, sampled five times a
-  second on the small nodes.
-- Messages dropped by a full send queue of go-waggle (`beacon-chain/p2p/waggle_pq.go:156` does not report them).
 - Time for a node to hold a verified aggregate of a committee, median, 95th and 99th percentile, and the share
   held before the next slot starts.
-- Signers per aggregate, aggregates published per committee, block arrival, missed duties, request timeouts, CPU.
+- Messages and bytes sent by kind (announcement, request, chunk) per slot: the `woof_*` counters, and for
+  gossipsub its traffic telemetry. How many times a node tells a peer about one aggregate.
+- The uplink and the downlink: bytes against the rate, packets dropped by the queue, and the time the queue takes
+  to drain, sampled four times a second on the small and large nodes.
+- Signers per aggregate, aggregates published per committee, proofs pulled and then ignored, request timeouts,
+  block arrival, CPU.
 
 The headline is a two by two table per profile and class: the change in each of these from the cap, from the
 coding, and from both.
@@ -113,53 +150,60 @@ coding, and from both.
 0. **Build it.**
    1. Announce cap in the engine behind `--woof-announce-peers`, to the letter of the EIP: rounds
       `ANNOUNCE_INTERVAL` apart, at most six peers not yet told per round, peers in turn from a random start per
-      aggregate, omitted peers not counted. `beacon-chain/p2p/woof/dissemination.go:100` and
-      `beacon-chain/p2p/woof/woof.go:241`. Unit tests. With the flag at 0 the engine behaves as today.
+      aggregate, omitted peers not counted (`beacon-chain/p2p/woof/dissemination.go`,
+      `beacon-chain/p2p/woof/announce_test.go`). With the flag at 0 the engine behaves as today.
    2. Profile flags (`--woof-push-phase`, `--woof-request-delay`), so one image serves both profiles.
-   3. Harness: node classes and validator split (`scripts/gen_args.py`), region latency and class rates with the
-      scale L (`scripts/net.sh`), one load window per run and the queue sampler (`scripts/run.sh`).
-   4. Analysis per committee and per class (`scripts/analyze.py`): the slot measure of REPORT.md assumes one
-      committee.
-   5. Capacity test: 20 nodes, 16 committees, healthy chain, memory and CPU headroom.
-1. **Smoke run** of `A` and `A-a6` at L = 0.25. Check that the small nodes congest without the cap, and that the
-   cap changes the announcement counts as the rule predicts (19 peers: four rounds).
-2. **The four WAP arms and gossipsub** at L = 0.25 and 16 committees.
-3. **The four push arms.**
-4. **Load and scale**: 4 committees at L = 0.5, one arm pair at L = 0.125, the control at L = 1.
-5. **Request limit lifted** on the capped WAP arms.
-6. **Replicate** what the conclusions rest on, three runs each.
-7. **Report**: a section of REPORT.md or its own file, with the two by two tables and one figure.
+   3. Padded proofs, on this branch and on a copy of `pq-devnet-2` for the gossipsub arm (worktree
+      `../prysm-pq-devnet-2-padded`).
+   4. Harness: node classes and validator split (`scripts/gen_args.py`), the shaper (`scripts/net.sh`), one load
+      window per run and the queue sampler (`scripts/run.sh`).
+   5. Analysis per committee and per class (`scripts/analyze_devnet.py`).
+   6. Capacity: 20 nodes, 16 committees, healthy chain, memory and CPU headroom.
+1. **Smoke runs** of `A`, `A-a6` and `A-a2`, ten slots each. Check that the small nodes congest without the cap,
+   and that the cap changes the announcement counts as the rule predicts.
+2. **The six WAP arms and gossipsub**, 20 nodes, three runs each.
+3. **The push arms**: `C`, `C-a2`, `C32`, `C32-a2`, two runs each.
+4. **The other scales**: the two by two on WAP at 14 nodes (`A`, `A-a1`, `B32`, `B32-a1`) and at 26 nodes (`A`,
+   `A-a2`, `B32`, `B32-a2`), two runs each.
+5. **Request limit lifted** on the WAP arms.
+6. **Report**: its own file, with the two by two tables, the trend over the scales and one figure.
 
 ## To confirm with the devnet
 
 The model rests on these, none of which is public. Each changes a scale, not the design.
 
-- Peers per node, by client and class (70 assumed, from Prysm's default).
-- Proof size by committee size (300 kB assumed).
-- What was observed: which stage, which metric on the small nodes (uplink bytes by kind, time to a verified
-  aggregate, missed aggregates), so that arm `A` of the model can be set against it.
-- Whether the added latency of a class applies one way or both.
+- Peers per node, by client and class (70 assumed, from Prysm's default; other clients default higher).
+- Proof size by committee size (200 kB assumed).
+- What was observed: which stage, which metric on the small nodes (uplink bytes by kind, drops of the shaper's
+  queue, time to a verified aggregate, missed aggregates), so that arm `A` of the model can be set against it.
+- Round trips between the regions (public figures assumed).
+
+Settled since the first version: the added latency of a tier is per round trip, half each way, and the shaper's
+queue is 1,000 packets per direction (both from the source of Brakebear).
 
 ## Limits known in advance
 
-- 19 peers, not 70 or more: the cap acts over four rounds here and twelve there. The counts are extrapolated with
-  the rule, and one run at higher degree would need a larger VM.
-- 937 validators, not 65,536: attestations and blobs put almost nothing on the uplinks here.
+- 19 peers, not 70 or more. The scale answers that for the loads of a link, not for the three things listed
+  under it.
+- 937 validators, not 65,536: committees of two, so an aggregate carries two signatures and suppression has one
+  later aggregator to act on, not three.
+- Padded proofs: proving and verifying cost no CPU here, and on the devnet they do.
 - Prysm only. Other clients may implement the cap differently where the EIP says SHOULD.
-- One host: 20 beacon nodes, 20 geth and 20 validator clients share 14 cores.
+- One host: 20 beacon nodes, 20 geth and 20 validator clients share 14 cores, with headroom.
 
 ## Status
 
 - [x] Plan written (2026-12-11).
-- [ ] 0.1 Announce cap behind a flag, with tests.
-- [ ] 0.2 Profile flags.
-- [ ] 0.3 Harness: classes, regions, scale, load window, queue sampler.
-- [ ] 0.4 Analysis per committee and class.
-- [ ] 0.5 Capacity test.
-- [ ] 1 Smoke run.
-- [ ] 2 WAP arms and gossipsub.
+- [x] 0.1 Announce cap behind a flag, with tests (`ceb770db1a`).
+- [x] 0.2 Profile flags (`ceb770db1a`).
+- [x] 0.3 Padded proofs (`4c96bcf40b`; `11a15adf25` on `pq-devnet-2-padded`).
+- [x] 0.4 Harness: classes, regions, the shaper of the devnets, scale, load window, queue sampler.
+- [x] 0.5 Analysis per committee and class.
+- [x] 0.6 Capacity: 20 nodes with padded proofs take 250% of CPU and 10 GB. 30 nodes swap.
+- [x] 1 Smoke runs: the small nodes congest as on the devnets (2,400 packets dropped per slot by the queue of
+      their uplink, 2.8 s to hold an aggregate against 0.9 s for a supernode), and the cap cuts the announcements.
+- [ ] 2 WAP arms and gossipsub, 20 nodes.
 - [ ] 3 Push arms.
-- [ ] 4 Load and scale.
+- [ ] 4 The other scales.
 - [ ] 5 Request limit.
-- [ ] 6 Replication.
-- [ ] 7 Report.
+- [ ] 6 Report.

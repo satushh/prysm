@@ -21,6 +21,16 @@
 # Scenarios, cumulative, WINDOW slots each: latency (latency, jitter and bandwidth), loss (+1% loss),
 # withhold (+ the WITHHOLD nodes stop sending the chunks of other nodes). Gossipsub has no withhold scenario.
 #
+# MODEL=devnet runs the devnet model of PLAN.md instead: N nodes all linked (20 by default), in the classes and
+# regions of the PQ devnets and shaped as they are (see net.sh), 16 committees per slot, one window of 40 slots
+# without loss. A node has N - 1 peers where a devnet node has about 70, so every load of a node is shrunk by
+# SCALE = (N - 1) / 70: the rates and queues of its links, and the size of the proofs. Its arms run one image, tag
+# devnet, and are a profile with options:
+#   A | B32 | C | C32     WAP or pushes, plain chunks or erasure coding with 32 data chunks
+#   D                     gossipsub
+#   -a<n>                 announce to n peers per round (--woof-announce-peers), for example A-a6
+#   -w<n>                 n chunks requested from a peer at a time, for example B32-a6-w64
+#
 # Environment:
 #   PKG          Patched copy of ethereum-package@pq (see README.md). Required.
 #   OUT          Output root (default ec-experiment/out, not committed).
@@ -29,6 +39,12 @@
 #   WARMUP WINDOW GAP   Slots before the first window, per window, and between windows (default 8, 30, 2).
 #   SCENARIOS    Default "latency loss withhold".
 #   LOG_LEVEL    Default info.
+#   MODEL        star (default) or devnet. With devnet: N (14, 20, 26 or 30: each has its layout below; 30 does
+#                not fit a 16 GB Docker VM), and to override a layout SMALL_NODES, LARGE_NODES, RELAYS (supernodes
+#                without validators), SCALE, VALIDATORS, VALIDATORS_LARGE and VALIDATORS_SMALL (1). QUEUE_PKTS
+#                (see net.sh), COMMITTEES (default 16), and PROOF_BYTES: the size of the padded proofs that stand
+#                for leanVM proofs, which one machine cannot prove and merge for 16 committees per slot. Default:
+#                DEVNET_PROOF_BYTES (200000) times SCALE. 0 proves with leanVM.
 set -euo pipefail
 
 # The script runs from a function, so that bash reads all of it first: editing the file during a run is then harmless.
@@ -41,10 +57,41 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/.." && pwd)
 PKG=${PKG:?path of the patched ethereum-package}
 OUT_ROOT=${OUT:-$ROOT/out}
+export MODEL=${MODEL:-star}
+if [ "$MODEL" = devnet ]; then
+  # Every node is linked to all the others, and the classes keep the shares of the devnets: 70% supernodes, 16%
+  # large, 14% small, spread over the regions. SCALE is the peers of a node over the 70 of a devnet node. Some
+  # supernodes only relay, so that a layout has 20 validator clients at most.
+  N=${N:-20}
+  case "$N" in
+    14) offsets="1 2 3 4 5 6 7" small="5 12" large="3 10" relays="" scale=0.1857 validators=90 validators_large=13 ;;
+    20) offsets="1 2 3 4 5 6 7 8 9 10" small="5 12 19" large="3 10 17" relays="" scale=0.2714 validators=65 validators_large=8 ;;
+    26) offsets="1 2 3 4 5 6 7 8 9 10 11 12 13" small="5 12 19 26" large="3 10 17 24" relays="2 8 14 16 20 22" scale=0.3571 validators=78 validators_large=7 ;;
+    30) offsets="1 2 3 4 5 6 7 8 9 10 11 12 13 14 15" small="5 12 19 26" large="3 10 17 24 28" relays="2 6 8 11 14 16 20 22 25 29" scale=0.4143 validators=86 validators_large=6 ;;
+    *) echo "no layout of the devnet model for $N nodes: 14, 20, 26 or 30" >&2; exit 1 ;;
+  esac
+  export OFFSETS=${OFFSETS:-$offsets}
+  export SMALL_NODES=${SMALL_NODES:-$small}
+  export LARGE_NODES=${LARGE_NODES:-$large}
+  RELAYS=${RELAYS-$relays}
+  export SCALE=${SCALE:-$scale}
+  VALIDATORS=${VALIDATORS:-$validators}
+  VALIDATORS_LARGE=${VALIDATORS_LARGE:-$validators_large}
+  export QUEUE_PKTS=${QUEUE_PKTS:-1000}
+  COMMITTEES=${COMMITTEES:-16}
+  # A multiple of 64, so that the 64 chunks of a proof are whole.
+  PROOF_BYTES=${PROOF_BYTES:-$(awk -v b="${DEVNET_PROOF_BYTES:-200000}" -v s="$SCALE" 'BEGIN { printf "%d", int(b * s / 64) * 64 }')}
+  WITHHOLD=${WITHHOLD:-}
+  WINDOW=${WINDOW:-40}
+  SCENARIOS=${SCENARIOS:-latency}
+fi
+COMMITTEES=${COMMITTEES:-1}
+PROOF_BYTES=${PROOF_BYTES:-0}
+VALIDATORS=${VALIDATORS:-64}
 N=${N:-10}
 export OFFSETS=${OFFSETS:-"1 3"}
 export FAST_NODES=${FAST_NODES:-"1 6"}
-WITHHOLD=${WITHHOLD:-4,9}
+WITHHOLD=${WITHHOLD-4,9}
 WARMUP=${WARMUP:-8}
 WINDOW=${WINDOW:-30}
 GAP=${GAP:-2}
@@ -58,6 +105,27 @@ COLLECTOR_IMAGE=${COLLECTOR_IMAGE:-otel/opentelemetry-collector-contrib:0.114.0}
 
 ec=0 tag=wap-ec
 bn_flags=()
+if [ "$MODEL" = devnet ]; then
+  # A profile, then options separated by dashes.
+  tag=devnet
+  IFS=- read -r -a parts <<< "$ARM"
+  case "${parts[0]}" in
+    A) ;;
+    B32) ec=32 ;;
+    C) bn_flags+=(--bn-flag=--woof-push-phase=250ms --bn-flag=--woof-request-delay=100ms) ;;
+    C32) ec=32; bn_flags+=(--bn-flag=--woof-push-phase=250ms --bn-flag=--woof-request-delay=100ms) ;;
+    D) tag=gossipsub-devnet ;;
+    *) echo "unknown profile ${parts[0]} of arm $ARM" >&2; exit 1 ;;
+  esac
+  if [ "$PROOF_BYTES" != 0 ]; then bn_flags+=(--bn-flag=--pq-debug-padded-proofs="$PROOF_BYTES"); fi
+  for option in "${parts[@]:1}"; do
+    case "$option" in
+      a[0-9]*) bn_flags+=(--bn-flag=--woof-announce-peers="${option#a}") ;;
+      w[0-9]*) bn_flags+=(--bn-flag=--woof-max-requests-per-peer="${option#w}") ;;
+      *) echo "unknown option $option of arm $ARM" >&2; exit 1 ;;
+    esac
+  done
+else
 case "$ARM" in
   A) ;;
   B32) ec=32 ;;
@@ -72,6 +140,7 @@ case "$ARM" in
   C32w[0-9]*) tag=waggle; ec=32; bn_flags+=(--bn-flag=--woof-max-requests-per-peer="${ARM#C32w}") ;;
   *) echo "unknown arm $ARM" >&2; exit 1 ;;
 esac
+fi
 
 W1S=$WARMUP;            W1E=$((W1S + WINDOW))
 W2S=$((W1E + GAP));     W2E=$((W2S + WINDOW))
@@ -88,6 +157,7 @@ rm -f "$OUT"/telemetry.jsonl "$OUT"/metrics/* "$OUT"/logs/* "$OUT"/health-*.txt 
 log() { echo "[$(date -u +%H:%M:%S)] $*" | tee -a "$OUT/run.log"; }
 
 cleanup() {
+  "$HERE/net.sh" "$ENCLAVE" helpers-stop >/dev/null 2>&1 || true
   docker stop "otel-$ENCLAVE" >/dev/null 2>&1 || true
   docker rm "otel-$ENCLAVE" >/dev/null 2>&1 || true
   if [ "${KEEP:-0}" != 1 ]; then
@@ -115,7 +185,14 @@ if [ -n "$WITHHOLD" ]; then
   withhold_args=(--withhold "$WITHHOLD" --withhold-from-slot "$WITHHOLD_FROM")
 fi
 
-python3 "$HERE/gen_args.py" --nodes "$N" \
+class_args=()
+if [ "$MODEL" = devnet ]; then
+  class_args=(--small "${SMALL_NODES// /,}" --large "${LARGE_NODES// /,}" --relays "${RELAYS// /,}"
+    --validators-small "${VALIDATORS_SMALL:-1}" --validators-large "${VALIDATORS_LARGE:-8}")
+fi
+
+python3 "$HERE/gen_args.py" --nodes "$N" --validators "$VALIDATORS" --committees "$COMMITTEES" \
+  ${class_args[@]+"${class_args[@]}"} \
   --bn-image "prysm-ec-bn:$tag" --vc-image "prysm-ec-vc:$tag" \
   --collector "http://$collector_ip:4317" --ec-data-chunks "$ec" --log-level "$LOG_LEVEL" \
   ${bn_flags[@]+"${bn_flags[@]}"} ${withhold_args[@]+"${withhold_args[@]}"} > "$OUT/args.json"
@@ -132,15 +209,21 @@ while IFS= read -r name; do containers+=("$name"); done < <(
 )
 [ "${#containers[@]}" -eq "$N" ] || { log "expected $N beacon nodes, found ${#containers[@]}"; exit 1; }
 
-http_port() { docker port "$1" 3500/tcp | head -1 | sed 's/.*://'; }
-metrics_port() { docker port "$1" 8080/tcp | head -1 | sed 's/.*://'; }
+# The ports of a node are read once, by node index from zero: a node that dies later keeps its place, and its
+# requests fail on their own.
+http_ports=() metrics_ports=()
+for c in "${containers[@]}"; do
+  http_ports+=("$(docker port "$c" 3500/tcp | head -1 | sed 's/.*://')")
+  metrics_ports+=("$(docker port "$c" 8080/tcp | head -1 | sed 's/.*://')")
+done
 
 # --- topology and shaping, before the genesis --------------------------------------------------------------
+"$HERE/net.sh" "$ENCLAVE" helpers > /dev/null
 "$HERE/net.sh" "$ENCLAVE" topology > "$OUT/topology.txt"
 "$HERE/net.sh" "$ENCLAVE" shape 0 > "$OUT/shaping.txt"
 log "topology and shaping applied"
 
-GENESIS=$(curl -s "localhost:$(http_port "${containers[0]}")/eth/v1/beacon/genesis" | jq -r '.data.genesis_time')
+GENESIS=$(curl -s "localhost:${http_ports[0]}/eth/v1/beacon/genesis" | jq -r '.data.genesis_time')
 [ -n "$GENESIS" ] && [ "$GENESIS" != null ] || { log "no genesis time"; exit 1; }
 log "genesis at $GENESIS ($(date -u -r "$GENESIS" +%H:%M:%S) UTC)"
 
@@ -152,10 +235,9 @@ sleep_until_boundary() {
 
 # snapshot <label>: the counters of every node, and the shaped bytes of every node.
 snapshot() {
-  local i c
+  local i
   for i in $(seq 1 "$N"); do
-    c=${containers[$((i-1))]}
-    curl -s --max-time 5 "localhost:$(metrics_port "$c")/metrics" \
+    curl -s --max-time 5 "localhost:${metrics_ports[$((i-1))]}/metrics" \
       | grep -E '^(woof_|pq_proof_chunk_coding|pq_prover_duration|pq_proof_verify_duration|pq_committee_aggregate|p2p_peer_count|process_cpu_seconds_total|telemetry_events)' \
       > "$OUT/metrics/$1-node$i.prom" || true
   done
@@ -166,12 +248,11 @@ snapshot() {
 # health: the head slot and the peers of every node, and how many of its connections are QUIC and TCP: libp2p picks
 # the transport of a connection, and a lost packet stalls every stream of a TCP connection.
 health() {
-  local i c hp line addrs
+  local i hp line addrs
   for i in $(seq 1 "$N"); do
-    c=${containers[$((i-1))]}
-    hp=$(http_port "$c")
+    hp=${http_ports[$((i-1))]}
     addrs=$(curl -s --max-time 3 "localhost:$hp/eth/v1/node/peers?state=connected" | jq -r '.data[].last_seen_p2p_address' 2>/dev/null || true)
-    line="node $i head=$(curl -s --max-time 3 "localhost:$hp/eth/v1/node/syncing" | jq -r '.data.head_slot') peers=$(curl -s --max-time 3 "localhost:$hp/eth/v1/node/peer_count" | jq -r '.data.connected')"
+    line="node $i head=$(curl -s --max-time 3 "localhost:$hp/eth/v1/node/syncing" | jq -r '.data.head_slot' 2>/dev/null || echo down) peers=$(curl -s --max-time 3 "localhost:$hp/eth/v1/node/peer_count" | jq -r '.data.connected' 2>/dev/null || echo 0)"
     line="$line quic=$(grep -c quic <<<"$addrs" || true) tcp=$(grep -c '/tcp/' <<<"$addrs" || true)"
     echo "$line" >> "$OUT/health-$1.txt"
   done
@@ -179,10 +260,22 @@ health() {
 }
 
 window() { # <scenario> <start slot> <end slot>
+  local machine
   sleep_until_boundary "$2"
   snapshot "$1-start"
+  if [ "$MODEL" = devnet ]; then
+    "$HERE/net.sh" "$ENCLAVE" queues > "$OUT/metrics/$1-start-queues.txt"
+    "$HERE/net.sh" "$ENCLAVE" sample > /dev/null
+  fi
   sleep_until_boundary "$3"
   snapshot "$1-end"
+  if [ "$MODEL" = devnet ]; then
+    "$HERE/net.sh" "$ENCLAVE" queues > "$OUT/metrics/$1-end-queues.txt"
+    "$HERE/net.sh" "$ENCLAVE" sample-stop "$OUT" > /dev/null
+    # The load and the memory of the Docker VM: a window measured while it swaps is not to be trusted.
+    machine=$(docker exec "ns-$ENCLAVE-${containers[0]%%--*}" sh -c 'echo load $(cut -d" " -f1-3 /proc/loadavg), MB used and available, swap: $(free -m | awk "NR==2 {print \$3, \$7} NR==3 {print \$3}")' | tr '\n' ' ' || true)
+    log "machine: $machine"
+  fi
   health "$1"
 }
 
@@ -193,6 +286,8 @@ cat > "$OUT/meta.json" <<EOF
   "vc_image_id": "$(docker inspect "prysm-ec-vc:$tag" --format '{{.Id}}')",
   "ec_data_chunks": $ec, "genesis_time": $GENESIS, "slot_seconds": $SLOT_SECONDS,
   "offsets": "$OFFSETS", "fast_nodes": "$FAST_NODES", "withhold": "$WITHHOLD", "withhold_from_slot": $WITHHOLD_FROM,
+  "model": "$MODEL", "committees": $COMMITTEES, "small": "${SMALL_NODES:-}", "large": "${LARGE_NODES:-}", "relays": "${RELAYS:-}",
+  "scale": ${SCALE:-1}, "queue_pkts": ${QUEUE_PKTS:-0}, "proof_bytes": $PROOF_BYTES, "bn_flags": "${bn_flags[*]+"${bn_flags[*]}"}",
   "scenarios": "$SCENARIOS",
   "windows": {"latency": [$W1S, $W1E], "loss": [$W2S, $W2E], "withhold": [$W3S, $W3E]}
 }
@@ -217,6 +312,8 @@ esac
 
 # --- collection ---------------------------------------------------------------------------------------------
 sleep 8
+dead=$(docker ps -a --filter "network=kt-$ENCLAVE" --filter status=exited --format '{{.Names}}' | grep -E '^(cl|vc|el)-' | sed 's/--.*//' | tr '\n' ' ' || true)
+if [ -n "$dead" ]; then log "containers that stopped during the run: $dead"; fi
 for i in $(seq 1 "$N"); do
   docker logs "${containers[$((i-1))]}" 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | gzip > "$OUT/logs/cl-$i.log.gz" || true
 done

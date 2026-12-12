@@ -10,13 +10,16 @@ limitations are in [REPORT.md](REPORT.md).
 |---|---|
 | `Dockerfile` | Experiment image: the `go build` of the root `Dockerfile`, on a Debian base that `ethereum-package@pq` can start. |
 | `kurtosis/ethereum-package-kurtosis-1.18.patch` | One-line patch of `ethereum-package@pq` for Kurtosis 1.18.1, which has no `PortSpec(host_ip=...)`. |
+| `kurtosis/ethereum-package-committee-size.patch` | Patch of `ethereum-package@pq` for the devnet model: committees of one validator, so that 937 validators fill 16 committees per slot. |
 | `kurtosis/otel-collector.yaml` | Collector of the `pq` telemetry events of every beacon node, written as JSON lines. |
 | `scripts/gen_args.py` | Kurtosis arguments of one arm. Every arm gets the same network. |
-| `scripts/net.sh` | Fixed sparse topology, latency, jitter, bandwidth and loss between beacon nodes, by node index. |
+| `scripts/net.sh` | Fixed sparse topology, latency, jitter, bandwidth and loss between beacon nodes, by node index. With `MODEL=devnet`, the classes, regions and shaper of the PQ devnets. |
 | `scripts/run.sh` | One run of one arm: launch, shape, three scenario windows, collection, teardown. |
 | `scripts/sweep.sh` | Every arm, several runs each, interleaved. |
 | `scripts/analyze.py` | Raw output to CSVs, tables and the figure of the report. |
+| `scripts/analyze_devnet.py` | Raw output of the devnet model to CSVs and tables, per committee and per node class. |
 | `data/` | CSVs, tables and figure of the report. |
+| `PLAN.md` | Plan and status of the devnet model: the announce cap of EIP-8529 and erasure coding, each alone and together. |
 
 ## Requirements
 
@@ -94,6 +97,55 @@ uv run --with matplotlib python3 ec-experiment/scripts/analyze.py "$OUT" ec-expe
 
 The analysis takes every run folder that holds a `meta.json` and a `telemetry.jsonl`. A run in progress holds
 both: let it finish first, or point the analysis at a folder of links to the finished arms.
+
+## The devnet model
+
+A second testbed, for the problem of the PQ devnets: uplink congestion on small nodes. [PLAN.md](PLAN.md) says what
+it models and why. In short: 20 nodes all linked, 14 supernodes, 3 large and 3 small, in the ten regions of the
+devnets and behind the shaper the devnets use, 16 committees per slot, padded proofs in place of leanVM proofs, and
+every load of a node shrunk by 19 / 70, the ratio of the peers of a node here and there.
+
+A node with its geth and validator client takes about 450 MB of the Docker VM.
+
+The package needs both patches, and the arms two images: this branch for every WOOF arm, and `pq-devnet-2` with the
+padded proofs for gossipsub.
+
+```sh
+git clone -b pq https://github.com/ethpandaops/ethereum-package.git /tmp/ethereum-package-devnet
+git -C /tmp/ethereum-package-devnet checkout a2ad4ea0558ef2b8912333d8f09b3579c264c205
+git -C /tmp/ethereum-package-devnet apply "$PWD/ec-experiment/kurtosis/ethereum-package-kurtosis-1.18.patch"
+git -C /tmp/ethereum-package-devnet apply "$PWD/ec-experiment/kurtosis/ethereum-package-committee-size.patch"
+
+build . devnet
+git worktree add -b pq-devnet-2-padded --no-track ../prysm-pq-devnet-2-padded origin/pq-devnet-2
+# The padded proofs. Two conflicts: in beacon-chain/core/pq/BUILD.bazel keep the side of pq-devnet-2 and add
+# proof_padded.go and proof_padded_test.go, and drop the changelog fragment of this branch.
+git -C ../prysm-pq-devnet-2-padded cherry-pick 4c96bcf40b
+build ../prysm-pq-devnet-2-padded gossipsub-devnet
+```
+
+An arm is a profile and options: `A` (WAP), `B32` (WAP with erasure coding), `C` (pushes), `C32` (pushes with
+erasure coding) or `D` (gossipsub), then `-a<n>` to announce to n peers per round (`--woof-announce-peers`) and
+`-w<n>` to request n chunks from a peer at a time. `A-a6` is WAP with the announce cap of the EIP.
+
+```sh
+export PKG=/tmp/ethereum-package-devnet MODEL=devnet
+export OUT=$PWD/../ec-experiment-out/devnet
+
+# One run: about 15 minutes, one window of 40 slots.
+ec-experiment/scripts/run.sh A-a6 run1
+
+# The two by two of the announce cap and the erasure coding, on WAP.
+RUNS=3 ec-experiment/scripts/sweep.sh A A-a2 B32 B32-a2
+
+python3 ec-experiment/scripts/analyze_devnet.py "$OUT" ec-experiment/data/devnet
+```
+
+`N` picks the layout: 14, 20 (the default) or 26 nodes, each at its own `SCALE`, the peers of a node over 70. 30
+nodes need more than a 16 GB Docker VM. `SCALE` multiplies the rates, bursts and queues of the links and, unless
+`PROOF_BYTES` is set, the 200,000 bytes of a proof. `COMMITTEES` (16), `SMALL_NODES`, `LARGE_NODES`, `RELAYS` and
+`QUEUE_PKTS` are in the headers of `scripts/run.sh` and `scripts/net.sh`. The log of a run ends its window with
+the load and the memory of the Docker VM: a window measured while the VM swaps is not to be trusted.
 
 ## What a run does
 

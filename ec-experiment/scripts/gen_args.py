@@ -3,6 +3,10 @@
 
 Every arm gets the same network: N Prysm and geth nodes, PQ at genesis, mainnet preset, 12 s slots, one committee
 per slot with 4 staggered aggregators. Only the images and the beacon node and validator client flags differ.
+
+The devnet model of PLAN.md adds node classes (--small, --large, the others supernodes), with their own
+validator counts, supernodes that only relay (--relays: a beacon node and geth, no validator client), and several
+committees per slot (--committees).
 """
 
 import argparse
@@ -13,6 +17,12 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--nodes", type=int, default=10)
     p.add_argument("--validators", type=int, default=64, help="validators per node, at most 1000 in total")
+    p.add_argument("--small", default="", help="comma-separated nodes (1-based) of the small class")
+    p.add_argument("--large", default="", help="comma-separated nodes (1-based) of the large class")
+    p.add_argument("--validators-small", type=int, default=1, help="validators of a small node")
+    p.add_argument("--validators-large", type=int, default=8, help="validators of a large node")
+    p.add_argument("--relays", default="", help="comma-separated nodes (1-based) without validators nor validator client")
+    p.add_argument("--committees", type=int, default=1, help="committees per slot, a power of two up to 16")
     p.add_argument("--bn-image", required=True)
     p.add_argument("--vc-image", required=True)
     p.add_argument("--collector", default="", help="OTLP/gRPC URL the beacon nodes export their telemetry events to")
@@ -24,7 +34,13 @@ def main():
     p.add_argument("--log-level", default="info")
     args = p.parse_args()
 
-    assert args.nodes * args.validators <= 1000, "the default PQ key set holds 1000 keys"
+    small = {int(n) for n in args.small.split(",") if n}
+    large = {int(n) for n in args.large.split(",") if n}
+    relays = {int(n) for n in args.relays.split(",") if n}
+    assert not relays & (small | large), "a relay is a supernode"
+    validators = {n: 0 if n in relays else args.validators_small if n in small else args.validators_large if n in large else args.validators
+                  for n in range(1, args.nodes + 1)}
+    assert sum(validators.values()) <= 1000, "the default PQ key set holds 1000 keys"
     withholders = {int(n) for n in args.withhold.split(",") if n}
 
     participants = []
@@ -45,8 +61,9 @@ def main():
             "cl_image": args.bn_image,
             "vc_type": "prysm",
             "vc_image": args.vc_image,
-            "supernode": True,
-            "validator_count": args.validators,
+            # As on the devnets: only the supernodes subscribe to every subnet.
+            "supernode": node not in small and node not in large,
+            "validator_count": validators[node],
             "cl_extra_params": cl_flags,
             "vc_extra_params": vc_flags,
         }
@@ -61,7 +78,7 @@ def main():
             "preset": "mainnet",
             "gloas_fork_epoch": 0,
             "pq_fork_epoch": 0,
-            "x_committee_counts": [1],
+            "x_committee_counts": [args.committees],
             "genesis_delay": args.genesis_delay,
         },
         "global_log_level": args.log_level,

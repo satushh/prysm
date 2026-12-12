@@ -1,0 +1,13 @@
+diff --git a/src/prelaunch_data_generator/el_cl_genesis/el_cl_genesis_generator.star b/src/prelaunch_data_generator/el_cl_genesis/el_cl_genesis_generator.star
+index 4efc2d8..a2ddea0 100644
+--- a/src/prelaunch_data_generator/el_cl_genesis/el_cl_genesis_generator.star
++++ b/src/prelaunch_data_generator/el_cl_genesis/el_cl_genesis_generator.star
+@@ -72,7 +72,7 @@ def generate_el_cl_genesis_data(
+     genesis = plan.run_sh(
+         name="run-generate-genesis",
+         description="Creating genesis",
+-        run="cp /opt/values.env /config/values.env && ./entrypoint.sh all && mkdir /network-configs && mv /data/metadata/* /network-configs/ && mv /data/parsed /network-configs/parsed",
++        run="cp /opt/values.env /config/values.env && printf '\\n# Experiment: committees of one validator, so that a small validator set fills 16 committees per slot.\\nTARGET_COMMITTEE_SIZE: 1\\n' >> /config/cl/config.yaml && ./entrypoint.sh all && mkdir /network-configs && mv /data/metadata/* /network-configs/ && mv /data/parsed /network-configs/parsed",
+         image=image,
+         files=files,
+         store=[
