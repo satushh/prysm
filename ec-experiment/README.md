@@ -20,6 +20,8 @@ limitations are in [REPORT.md](REPORT.md).
 | `scripts/analyze_devnet.py` | Raw output of the devnet model to CSVs and tables, per committee and per node class. |
 | `data/` | CSVs, tables and figure of the report. |
 | `PLAN.md` | Plan and status of the devnet model: the announce cap of EIP-8529 and erasure coding, each alone and together. |
+| `REPORT-devnet.md` | What the devnet model found. |
+| `data/devnet*/` | Tables, distributions and figure of that report. |
 
 ## Requirements
 
@@ -101,7 +103,7 @@ both: let it finish first, or point the analysis at a folder of links to the fin
 ## The devnet model
 
 A second testbed, for the problem of the PQ devnets: uplink congestion on small nodes. [PLAN.md](PLAN.md) says what
-it models and why. In short: 20 nodes all linked, 14 supernodes, 3 large and 3 small, in the ten regions of the
+it models and why, and [REPORT-devnet.md](REPORT-devnet.md) what it found. In short: 20 nodes all linked, 14 supernodes, 3 large and 3 small, in the ten regions of the
 devnets and behind the shaper the devnets use, 16 committees per slot, padded proofs in place of leanVM proofs, and
 every load of a node shrunk by 19 / 70, the ratio of the peers of a node here and there.
 
@@ -126,8 +128,14 @@ build ../prysm-pq-devnet-2-padded gossipsub-devnet
 ```
 
 An arm is a profile and options: `A` (WAP), `B32` (WAP with erasure coding), `C` (pushes), `C32` (pushes with
-erasure coding) or `D` (gossipsub), then `-a<n>` to announce to n peers per round (`--woof-announce-peers`) and
-`-w<n>` to request n chunks from a peer at a time. `A-a6` is WAP with the announce cap of the EIP.
+erasure coding) or `D` (gossipsub), then:
+
+| Option | What it sets |
+|---|---|
+| `-a<n>` | Announce to n peers per round (`--woof-announce-peers`). `A-a6` is WAP with the announce cap of the EIP |
+| `-w<n>` | Request n chunks from a peer at a time, not one (`--woof-max-requests-per-peer`) |
+| `-s<n>` | With erasure coding, request n chunks more than still needed (`--woof-ec-request-surplus`) |
+| `-p` | Every aggregator publishes, covered or not (`--pq-debug-publish-covered-aggregates`) |
 
 ```sh
 export PKG=/tmp/ethereum-package-devnet MODEL=devnet
@@ -145,8 +153,12 @@ python3 ec-experiment/scripts/analyze_devnet.py "$OUT" ec-experiment/data/devnet
 `N` picks the layout: 14 or 20 nodes (the default), each at its own `SCALE`, the peers of a node over 70. The
 layouts of 26 and 30 nodes need a Docker VM of 20 and 24 GB: a node takes up to 570 MB. `SCALE` multiplies the rates, bursts and queues of the links and, unless
 `PROOF_BYTES` is set, the 200,000 bytes of a proof. `COMMITTEES` (16), `SMALL_NODES`, `LARGE_NODES`, `RELAYS` and
-`QUEUE_PKTS` are in the headers of `scripts/run.sh` and `scripts/net.sh`. The log of a run ends its window with
+`QUEUE_PKTS` are in the headers of `scripts/run.sh` and `scripts/net.sh`. `NO_JITTER=1` shapes without the jitter
+of the node classes, and `QUEUE_PKTS=10000` with a queue ten times as long. The log of a run ends its window with
 the load and the memory of the Docker VM: a window measured while the VM swaps is not to be trusted.
+
+The analysis takes the finished runs of a folder, those whose `run.log` ends with `done:`. `--full` also writes
+the rows behind the tables, which are large, and `--figure` draws the figure.
 
 ## What a run does
 

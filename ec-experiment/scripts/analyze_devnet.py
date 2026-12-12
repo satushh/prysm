@@ -521,7 +521,8 @@ def figure(coverage, committees, metas, dest, cap, plain_arms=("A",)):
     from matplotlib.lines import Line2D
 
     ink, ink2, grid, axis = analyze.INK, analyze.INK_SECONDARY, analyze.GRID, analyze.AXIS
-    colors = analyze.FIGURE_COLORS
+    # The fourth hue of the palette, for the arm that also lifts the request limit.
+    colors = dict(analyze.FIGURE_COLORS, limit="#f2a600")
     plt.rcParams.update({"font.family": ["Helvetica Neue", "Arial", "DejaVu Sans"], "font.size": 10, "text.color": ink,
                          "axes.labelcolor": ink2, "xtick.color": ink2, "ytick.color": ink2})
 
@@ -538,13 +539,14 @@ def figure(coverage, committees, metas, dest, cap, plain_arms=("A",)):
     first = num(committees, "first_published_ms_in_slot")
     next_slot = SLOT_S - percentile(first, 50) / 1000.0
 
-    fig, axes = plt.subplots(len(profiles), len(classes), figsize=(4.3 * len(classes), 1.2 + 5.6 * len(profiles)), sharex=True, sharey=True, squeeze=False)
+    fig, axes = plt.subplots(len(profiles), len(classes), figsize=(4.3 * len(classes), 1.5 + 5.6 * len(profiles)), sharex=True, sharey=True, squeeze=False)
     for row_axes, (_, plain, coded) in zip(axes, profiles):
         for ax, c in zip(row_axes, classes):
             handles = []
             # (arm, hue, with the cap, label)
             curves = [(plain, "plain", False, "Plain chunks, every peer"), (f"{plain}-{cap}", "plain", True, f"Plain chunks, {cap[1:]} peers per round"),
                       (coded, "coded", False, "Erasure coding, every peer"), (f"{coded}-{cap}", "coded", True, f"Erasure coding, {cap[1:]} peers per round"),
+                      (f"{coded}-w4", "limit", True, "Erasure coding, every peer, 4 requests per peer"),
                       ("D", "gossipsub", True, "Gossipsub")]
             for arm, hue, solid, label in curves:
                 if arm not in arms:
@@ -587,7 +589,7 @@ def figure(coverage, committees, metas, dest, cap, plain_arms=("A",)):
         row_axes[0].set_ylabel("Share of (committee, node) pairs")
 
     rows = len(profiles)
-    top, bottom = (0.762, 0.345) if rows == 1 else (0.872, 0.2)
+    top, bottom = (0.772, 0.372) if rows == 1 else (0.872, 0.21)
     fig.subplots_adjust(left=0.065, right=0.985, top=top, bottom=bottom, wspace=0.07, hspace=0.8)
     for row_axes, (title, _, _) in zip(axes, profiles):
         box = row_axes[0].get_position()
@@ -596,7 +598,7 @@ def figure(coverage, committees, metas, dest, cap, plain_arms=("A",)):
     fig.suptitle("Time for a node to hold a verified aggregate of a committee, by node class", x=0.012, y=0.985, ha="left", fontsize=13, fontweight="bold", color=ink)
     fig.text(0.012, 0.985 - (0.052 if rows == 1 else 0.03),
              "Share of (committee, node) pairs where the node holds a verified aggregate proof of the committee, against the time since its first aggregator published.\n"
-             "Dashed: every peer is told at once, as today. Solid: the announce cap. Dot: the median. Under each panel: median / 95th percentile.",
+             "Dashed: every peer is told at once, as today. Solid blue and orange: the announce cap. Dot: the median. Under each panel: median / 95th percentile.",
              ha="left", va="top", fontsize=9.5, color=ink2, linespacing=1.5)
 
     one = next(iter(metas.values()))
