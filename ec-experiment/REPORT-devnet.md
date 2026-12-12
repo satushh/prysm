@@ -15,8 +15,8 @@ packets per slot and a small node needs three times as long as a supernode to ho
 | the cap at the devnet's ratio of peers, two per round | 2.42 s (15% less) | 643 (73% fewer) | 3 |
 | erasure coding | 1.45 s (49% less) | 1,180 (51% fewer) | 3 |
 | both | 1.29 s to 1.34 s (53% to 55% less) | 331 to 761 (68% to 86% fewer) | 3 |
-| neither, and 64 requests per peer where the EIP has one | 0.79 s (72% less) | 33 (99% fewer) | 1 |
-| erasure coding and four requests per peer | 0.79 s (72% less) | 78 (97% fewer) | 1 |
+| neither, and 64 requests per peer where the EIP has one | 0.81 s (72% less) | 33 (99% fewer) | 2 |
+| erasure coding and four requests per peer | 0.79 s (72% less) | 88 (96% fewer) | 2 |
 
 1. **The cap does what it was proposed for, and little beyond.** It removes a third to three quarters of the
    packets the uplink of a small node drops. The time a small node needs falls by 6% to 15%, and a supernode needs
@@ -30,10 +30,10 @@ packets per slot and a small node needs three times as long as a supernode to ho
    cap: the storm of small packets is made by pulling one chunk per peer and round trip. The commit that adds the
    cap keeps this rule.
 4. **Erasure coding makes a small limit enough.** A coded proof with four requests per peer spreads as fast as a
-   plain one with 64. Two spare requests, which only a coded proof can use, take another third off the time of a
+   plain one with 64. Two spare requests, which only a coded proof can use, take 37% more off the time of a
    supernode.
-5. **The cap and the limit belong together.** With 64 requests per peer the cap costs a small node 19% and a
-   supernode 77%.
+5. **The cap and the limit belong together.** With 64 requests per peer the cap costs a small node 16% and a
+   supernode 78%.
 6. **Gossipsub** is the fastest for a supernode (0.12 s) and the worst for a small node: 4.8 s at the 95th
    percentile, 6.7% of its aggregates not there when the next slot starts, its uplink 87% used all slot long.
 
@@ -46,7 +46,7 @@ carries" says where and why.
 ![Time for a node to hold a verified aggregate of a committee, by node class](data/devnet/announce-cap-and-erasure-coding.png)
 
 The cap drawn is the one at the devnet's ratio, two peers per round, and a node asks a peer for one chunk at a
-time, as the EIP has it. Three runs per curve.
+time, as the EIP has it, except on the yellow curve. Three runs per curve, two for the yellow one.
 
 ## What was compared
 
@@ -286,9 +286,9 @@ Change against `A-p`:
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Erasure coding, every aggregator publishes (`B32-p`) | -46% | -42% | -27% | -26% | -17% | -46% | -38% |
 
-The same holds for the request limit of section 5, which cuts the aggregates published even more (1.13 per
+The same holds for the request limit of section 5, which cuts the aggregates published even more (1.14 per
 committee with 64 requests per peer). With suppression off, 64 requests per peer take 70% off the time of a small
-node and 66% off that of a supernode, against 72% and 65% with suppression. Erasure coding with four requests per
+node and 66% off that of a supernode, against 72% and 66% with suppression. Erasure coding with four requests per
 peer takes 73% and 69% off.
 
 |  | Runs | Small nodes | Large nodes | Supernodes | All nodes | Aggregates per committee | Packets a small node's uplink drops per slot | Request timeouts of a small node per slot |
@@ -311,10 +311,10 @@ The EIP lets a node ask a peer for one chunk of an aggregate at a time, so that 
 (`MAX_REQUESTS_PER_PEER` = 1), and the commit that adds the cap keeps that rule. [REPORT.md](REPORT.md) found it to
 be what holds a pull back when a node has four peers. It still is with 19.
 
-With 64 requests per peer a small node needs 0.79 s, not 2.85 s, and a supernode 0.32 s, not 0.93 s. The queue of
+With 64 requests per peer a small node needs 0.81 s, not 2.85 s, and a supernode 0.32 s, not 0.93 s. The queue of
 a small node drops 33 packets per slot, not 2,409, and nothing was capped: the storm of small packets is itself
 made by pulling one chunk per peer and round trip. That takes a request per chunk, and it gives a node a new
-`have` to announce after almost every chunk. A small node that may ask for 64 chunks at once sends 69% fewer
+`have` to announce after almost every chunk. A small node that may ask for 64 chunks at once sends 68% fewer
 announcements. The gain grows with the limit, step by step: 21%, 39% and 57% less time for a small node at two,
 four and eight requests per peer.
 
@@ -324,69 +324,69 @@ four and eight requests per peer.
 | Plain chunks, 2 requests per peer (`A-w2`) | 1 | 2.25 / 2.80 | 1.02 / 1.41 | 0.84 / 1.14 | 0.93 / 2.44 | 1,747 | 1,484 | 1.83 |
 | Plain chunks, 4 requests per peer (`A-w4`) | 1 | 1.73 / 2.43 | 0.90 / 1.30 | 0.73 / 1.04 | 0.84 / 1.92 | 1,159 | 1,193 | 1.77 |
 | Plain chunks, 8 requests per peer (`A-w8`) | 1 | 1.22 / 1.76 | 0.73 / 1.03 | 0.51 / 0.96 | 0.68 / 1.40 | 612 | 552 | 1.65 |
-| Plain chunks, 64 requests per peer (`A-w64`) | 1 | 0.79 / 1.26 | 0.39 / 0.80 | 0.32 / 0.69 | 0.38 / 0.95 | 33 | 340 | 1.57 |
+| Plain chunks, 64 requests per peer (`A-w64`) | 2 | 0.81 / 1.29 | 0.39 / 0.81 | 0.32 / 0.70 | 0.38 / 0.97 | 33 | 348 | 1.58 |
 | WAP, erasure coding, every peer told at once (`B32`) | 3 | 1.45 / 1.72 | 0.88 / 1.13 | 0.62 / 1.02 | 0.82 / 1.53 | 1,180 | 348 | 1.50 |
-| Erasure coding, 4 requests per peer (`B32-w4`) | 1 | 0.79 / 1.07 | 0.42 / 0.79 | 0.28 / 0.51 | 0.36 / 0.88 | 78 | 80 | 1.38 |
-| Erasure coding, 64 requests per peer (`B32-w64`) | 1 | 0.71 / 1.03 | 0.35 / 0.71 | 0.30 / 0.60 | 0.35 / 0.81 | 33 | 92 | 1.35 |
+| Erasure coding, 4 requests per peer (`B32-w4`) | 2 | 0.79 / 1.05 | 0.41 / 0.78 | 0.29 / 0.51 | 0.37 / 0.87 | 88 | 84 | 1.38 |
+| Erasure coding, 64 requests per peer (`B32-w64`) | 2 | 0.72 / 1.05 | 0.35 / 0.71 | 0.30 / 0.61 | 0.35 / 0.82 | 37 | 97 | 1.36 |
 
 | | Small: median | Small: p95 | Large: median | Supernode: median | All nodes: median | All nodes: p95 | Packets a small node's uplink drops | Announcements a small node sends |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | 2 requests per peer (`A-w2`) | -21% | -12% | -16% | -9% | -8% | -18% | -27% | -25% |
 | 4 requests per peer (`A-w4`) | -39% | -24% | -25% | -21% | -16% | -35% | -52% | -39% |
 | 8 requests per peer (`A-w8`) | -57% | -45% | -40% | -45% | -33% | -53% | -75% | -50% |
-| 64 requests per peer (`A-w64`) | -72% | -60% | -68% | -65% | -62% | -68% | -99% | -69% |
+| 64 requests per peer (`A-w64`) | -72% | -60% | -68% | -66% | -62% | -67% | -99% | -68% |
 
 Change against `A`.
 
 **Erasure coding needs a small limit only.** With four requests per peer a coded proof spreads as fast as a plain
-one does with 64: 0.79 s on a small node and 0.28 s on a supernode, against 0.79 s and 0.32 s. At the same limit of
-four, the coding takes 54% off the time of a small node, as it takes 49% off at a limit of one. With 64 requests
-per peer there is little left for it: 9% at the median of a small node, 18% at the 95th percentile.
+one does with 64: 0.79 s on a small node and 0.29 s on a supernode, against 0.81 s and 0.32 s. At the same limit of
+four, the coding takes 55% off the time of a small node, as it takes 49% off at a limit of one. With 64 requests
+per peer there is little left for it: 11% at the median of a small node, 18% at the 95th percentile.
 
 Change against `A-w4`, then against `A-w64`:
 
 | | Small: median | Small: p95 | Large: median | Supernode: median | All nodes: median | All nodes: p95 | Packets a small node's uplink drops |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Erasure coding, both with 4 requests per peer (`B32-w4`) | -54% | -56% | -54% | -61% | -57% | -54% | -93% |
+| Erasure coding, both with 4 requests per peer (`B32-w4`) | -55% | -57% | -54% | -61% | -56% | -55% | -92% |
 
 | | Small: median | Small: p95 | Large: median | Supernode: median | All nodes: median | All nodes: p95 | Packets a small node's uplink drops |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Erasure coding, both with 64 requests per peer (`B32-w64`) | -9% | -18% | -9% | -6% | -8% | -15% | +1% |
+| Erasure coding, both with 64 requests per peer (`B32-w64`) | -11% | -18% | -9% | -5% | -9% | -15% | +12% |
 
 **Spare requests.** A node that codes can ask for more chunks than it needs, and rebuild the proof from the first
-32 that arrive. With two spare requests a supernode needs 0.40 s, not 0.62 s, and the median of all nodes falls
-from 0.82 s to 0.52 s: the 32nd chunk reaches a supernode after 0.41 s, not 0.64 s. A small node gains 12%. The
+32 that arrive. With two spare requests a supernode needs 0.39 s, not 0.62 s, and the median of all nodes falls
+from 0.82 s to 0.52 s: the 32nd chunk reaches a supernode after 0.39 s, not 0.64 s. A small node gains 12%. The
 price is 3% more bytes on the topic. A plain proof has no such option, since it needs every chunk.
 
 |  | Runs | Small nodes | Large nodes | Supernodes | All nodes | Packets a small node's uplink drops per slot | Request timeouts of a small node per slot | MB sent on the topic per aggregate |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | WAP, erasure coding, every peer told at once (`B32`) | 3 | 1.45 / 1.72 | 0.88 / 1.13 | 0.62 / 1.02 | 0.82 / 1.53 | 1,180 | 348 | 1.50 |
-| Erasure coding, 2 spare requests (`B32-s2`) | 1 | 1.28 / 1.55 | 0.79 / 0.99 | 0.40 / 0.84 | 0.52 / 1.36 | 977 | 250 | 1.54 |
+| Erasure coding, 2 spare requests (`B32-s2`) | 2 | 1.28 / 1.53 | 0.80 / 0.98 | 0.39 / 0.84 | 0.52 / 1.35 | 962 | 248 | 1.54 |
 | WAP, erasure coding, cap of 2 (`B32-a2`) | 3 | 1.29 / 1.51 | 0.90 / 1.22 | 0.60 / 1.11 | 0.75 / 1.36 | 331 | 156 | 1.36 |
 | Erasure coding, cap of 2, 2 spare requests (`B32-a2-s2`) | 1 | 1.25 / 1.43 | 0.65 / 0.93 | 0.49 / 0.79 | 0.58 / 1.31 | 329 | 160 | 1.43 |
 
-**The cap depends on the limit.** With one request per peer the cap helped a small node. With 64 it costs: 19%
-more time for a small node, 68% for a large one and 77% for a supernode at two peers per round, and the queue of
+**The cap depends on the limit.** With one request per peer the cap helped a small node. With 64 it costs: 16%
+more time for a small node, 68% for a large one and 78% for a supernode at two peers per round, and the queue of
 a small node drops more packets, 153 per slot against 33. Once a pull is no longer starved, what a node lacks is
 the knowledge of who holds what, and that is what the cap holds back. With erasure coding on top the cost is
 smaller, and nil for a small node at the median.
 
 |  | Runs | Small nodes | Large nodes | Supernodes | All nodes | Packets a small node's uplink drops per slot | Request timeouts of a small node per slot | MB sent on the topic per aggregate |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Plain chunks, 64 requests per peer (`A-w64`) | 1 | 0.79 / 1.26 | 0.39 / 0.80 | 0.32 / 0.69 | 0.38 / 0.95 | 33 | 340 | 1.57 |
+| Plain chunks, 64 requests per peer (`A-w64`) | 2 | 0.81 / 1.29 | 0.39 / 0.81 | 0.32 / 0.70 | 0.38 / 0.97 | 33 | 348 | 1.58 |
 | Plain chunks, cap of 2, 64 requests per peer (`A-a2-w64`) | 1 | 0.94 / 1.39 | 0.65 / 1.10 | 0.57 / 1.01 | 0.62 / 1.16 | 153 | 257 | 1.51 |
-| Erasure coding, 64 requests per peer (`B32-w64`) | 1 | 0.71 / 1.03 | 0.35 / 0.71 | 0.30 / 0.60 | 0.35 / 0.81 | 33 | 92 | 1.35 |
+| Erasure coding, 64 requests per peer (`B32-w64`) | 2 | 0.72 / 1.05 | 0.35 / 0.71 | 0.30 / 0.61 | 0.35 / 0.82 | 37 | 97 | 1.36 |
 | Erasure coding, cap of 2, 64 requests per peer (`B32-a2-w64`) | 1 | 0.71 / 1.17 | 0.49 / 0.90 | 0.41 / 0.82 | 0.46 / 0.95 | 125 | 60 | 1.31 |
 
 Change against `A-w64`, then against `B32-w64`:
 
 | | Small: median | Small: p95 | Large: median | Supernode: median | All nodes: median | All nodes: p95 | Packets a small node's uplink drops | Announcements a small node sends |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| The cap, 2 peers per round, both with 64 requests per peer (`A-a2-w64`) | +19% | +10% | +68% | +77% | +63% | +21% | +364% | -36% |
+| The cap, 2 peers per round, both with 64 requests per peer (`A-a2-w64`) | +16% | +8% | +68% | +78% | +62% | +20% | +358% | -40% |
 
 | | Small: median | Small: p95 | Large: median | Supernode: median | All nodes: median | All nodes: p95 | Packets a small node's uplink drops | Announcements a small node sends |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| The cap, 2 peers per round, with erasure coding and 64 requests per peer (`B32-a2-w64`) | -1% | +13% | +41% | +36% | +33% | +16% | +275% | -50% |
+| The cap, 2 peers per round, with erasure coding and 64 requests per peer (`B32-a2-w64`) | -1% | +11% | +41% | +36% | +33% | +15% | +236% | -50% |
 
 The chunks one by one, for a small node and a supernode:
 
@@ -396,16 +396,16 @@ The chunks one by one, for a small node and a supernode:
 | WAP, plain chunks, every peer told at once (`A`) | Supernode | 63 | 195 | 280 | 396 | 480 | 930 | 930 |
 | Plain chunks, 4 requests per peer (`A-w4`) | Small | 95 | 348 | 633 | 927 | 1,170 | 1,733 | 1,733 |
 | Plain chunks, 4 requests per peer (`A-w4`) | Supernode | 65 | 163 | 244 | 306 | 378 | 759 | 759 |
-| Plain chunks, 64 requests per peer (`A-w64`) | Small | 95 | 380 | 518 | 651 | 717 | 789 | 789 |
-| Plain chunks, 64 requests per peer (`A-w64`) | Supernode | 65 | 197 | 264 | 294 | 307 | 321 | 321 |
+| Plain chunks, 64 requests per peer (`A-w64`) | Small | 95 | 375 | 520 | 665 | 737 | 810 | 810 |
+| Plain chunks, 64 requests per peer (`A-w64`) | Supernode | 64 | 197 | 264 | 292 | 305 | 320 | 320 |
 | WAP, erasure coding, every peer told at once (`B32`) | Small | 97 | 579 | 1,452 |  |  |  | 1,452 |
 | WAP, erasure coding, every peer told at once (`B32`) | Supernode | 64 | 199 | 638 |  |  |  | 639 |
-| Erasure coding, 2 spare requests (`B32-s2`) | Small | 99 | 537 | 1,282 |  |  |  | 1,282 |
-| Erasure coding, 2 spare requests (`B32-s2`) | Supernode | 65 | 205 | 408 |  |  |  | 408 |
-| Erasure coding, 4 requests per peer (`B32-w4`) | Small | 102 | 485 | 791 |  |  |  | 792 |
-| Erasure coding, 4 requests per peer (`B32-w4`) | Supernode | 63 | 171 | 284 |  |  |  | 284 |
-| Erasure coding, 64 requests per peer (`B32-w64`) | Small | 103 | 427 | 714 |  |  |  | 715 |
-| Erasure coding, 64 requests per peer (`B32-w64`) | Supernode | 64 | 233 | 302 |  |  |  | 303 |
+| Erasure coding, 2 spare requests (`B32-s2`) | Small | 98 | 529 | 1,276 |  |  |  | 1,277 |
+| Erasure coding, 2 spare requests (`B32-s2`) | Supernode | 65 | 200 | 389 |  |  |  | 390 |
+| Erasure coding, 4 requests per peer (`B32-w4`) | Small | 102 | 487 | 785 |  |  |  | 785 |
+| Erasure coding, 4 requests per peer (`B32-w4`) | Supernode | 64 | 171 | 287 |  |  |  | 288 |
+| Erasure coding, 64 requests per peer (`B32-w64`) | Small | 104 | 434 | 722 |  |  |  | 722 |
+| Erasure coding, 64 requests per peer (`B32-w64`) | Supernode | 64 | 242 | 304 |  |  |  | 305 |
 
 ### 6. The push profile
 
@@ -446,17 +446,17 @@ when the next slot starts, and a block reaches it 1.5 s into the slot, against 0
 are published, 1.02 per committee, because the second aggregator of a committee nearly always holds the first
 aggregate in time.
 
-WOOF does not need to lose that race by much. With erasure coding and four requests per peer it is 0.16 s behind
-gossipsub on a supernode (0.28 s against 0.12 s) and far ahead on a small node, 0.79 s against 1.21 s at the
-median and 1.07 s against 4.82 s at the 95th percentile, for a fifth of the bytes.
+WOOF does not need to lose that race by much. With erasure coding and four requests per peer it is 0.17 s behind
+gossipsub on a supernode (0.29 s against 0.12 s) and far ahead on a small node, 0.79 s against 1.21 s at the
+median and 1.05 s against 4.82 s at the 95th percentile, for a fifth of the bytes.
 
 |  | Runs | Small nodes | Large nodes | Supernodes | All nodes | Small nodes without one when the next slot starts | Aggregates per committee | MB sent on the topic per aggregate |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Gossipsub (`D`) | 3 | 1.21 / 4.82 | 0.51 / 1.68 | 0.12 / 0.35 | 0.17 / 2.28 | 6.7% | 1.02 | 7.74 |
 | WAP, plain chunks, every peer told at once (`A`) | 3 | 2.85 / 3.19 | 1.21 / 1.75 | 0.93 / 1.31 | 1.00 / 2.97 | 0.0% | 1.68 | 1.84 |
 | WAP, erasure coding, cap of 2 (`B32-a2`) | 3 | 1.29 / 1.51 | 0.90 / 1.22 | 0.60 / 1.11 | 0.75 / 1.36 | 0.0% | 1.40 | 1.36 |
-| Plain chunks, 64 requests per peer (`A-w64`) | 1 | 0.79 / 1.26 | 0.39 / 0.80 | 0.32 / 0.69 | 0.38 / 0.95 | 0.0% | 1.13 | 1.57 |
-| Erasure coding, 4 requests per peer (`B32-w4`) | 1 | 0.79 / 1.07 | 0.42 / 0.79 | 0.28 / 0.51 | 0.36 / 0.88 | 0.2% | 1.04 | 1.38 |
+| Plain chunks, 64 requests per peer (`A-w64`) | 2 | 0.81 / 1.29 | 0.39 / 0.81 | 0.32 / 0.70 | 0.38 / 0.97 | 0.0% | 1.14 | 1.58 |
+| Erasure coding, 4 requests per peer (`B32-w4`) | 2 | 0.79 / 1.05 | 0.41 / 0.78 | 0.29 / 0.51 | 0.37 / 0.87 | 0.1% | 1.04 | 1.38 |
 
 ### 8. Another scale: 14 nodes
 
