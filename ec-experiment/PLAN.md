@@ -171,7 +171,8 @@ coding, and from both.
 7. **The push arms**: `C`, `C-a2`, `C32`, `C32-a2`.
 8. **What the shaper itself does**: without its jitter, and with a queue ten times as long.
 9. **Second runs** of steps 3 and 5 to 7.
-10. **Report**: `REPORT-devnet.md`, with the tables and one figure.
+10. **Report**: `REPORT-devnet.md`, with the tables and one figure. Its tables are generated: the prose around
+    them is not, so a number that moves with a new run has to be moved by hand.
 
 ## To confirm with the devnet
 
@@ -216,15 +217,16 @@ queue is 1,000 packets per direction (both from the source of Brakebear).
 - [x] 3 Request limit and spare requests, one run each. With 64 requests per peer a small node needs 72% less
       time and its uplink drops 99% fewer packets, without the cap. Erasure coding then adds 9%, and the cap
       costs 19% to 78%.
-- [ ] 4 The same number of aggregates on every arm.
-- [ ] 5 Requests per peer: 2, 4, 8.
-- [ ] 6 The other scale.
-- [ ] 7 Push arms.
-- [ ] 8 The shaper.
-- [ ] 9 Second runs.
-- [ ] 10 Report.
+- [x] 4 The same number of aggregates on every arm: erasure coding 46% for a small node, not 49%, and the request
+      limit 70%, not 72%. The gains are the transport's.
+- [x] 5 Requests per peer: 21%, 39%, 57% and 72% less time for a small node at 2, 4, 8 and 64. Erasure coding with
+      4 does as well as plain chunks with 64.
+- [x] 6 The other scale: the same order of the levers at 14 nodes.
+- [x] 7 Push arms: erasure coding 63% for a small node, the cap nothing.
+- [x] 8 The shaper: 12% without its jitter, nothing from a longer queue.
+- [ ] 9 Second runs of steps 3 and 5 to 7: running.
+- [x] 10 Report: `REPORT-devnet.md` (`5e8ecd37aa`), to be brought up to date when the second runs are in.
 
-Steps 4 to 9 run one after the other from `followups2.sh` in the scratch folder of the session that wrote this
-plan. If that session is gone: the raw output of every finished run is under `../ec-experiment-out/` (`devnet20`,
+The second runs come from `followups3.sh` in the scratch folder of the session that wrote this plan. If that session is gone: the raw output of every finished run is under `../ec-experiment-out/` (`devnet20`,
 `devnet14`, `devnet20-nojitter`, `devnet20-longqueue`), a run is finished when its `run.log` ends with `done:`, and
 `scripts/analyze_devnet.py` takes only those.
