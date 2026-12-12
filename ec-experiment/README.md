@@ -21,6 +21,7 @@ limitations are in [REPORT.md](REPORT.md).
 | `data/` | CSVs, tables and figure of the report. |
 | `PLAN.md` | Plan and status of the devnet model: the announce cap of EIP-8529 and erasure coding, each alone and together. |
 | `REPORT-devnet.md` | What the devnet model found. |
+| `post/` | A two-minute version of it with two figures, and `scripts/levers_figure.py`, which draws its bar chart. |
 | `data/devnet*/` | Tables, distributions and figure of that report. |
 
 ## Requirements
@@ -150,7 +151,8 @@ RUNS=3 ec-experiment/scripts/sweep.sh A A-a2 B32 B32-a2
 python3 ec-experiment/scripts/analyze_devnet.py "$OUT" ec-experiment/data/devnet
 ```
 
-`N` picks the layout: 14 or 20 nodes (the default), each at its own `SCALE`, the peers of a node over 70. The
+`N` picks the layout: 14 or 20 nodes (the default), each at its own `SCALE`, the peers of a node over 70.
+`OFFSETS="1 4 6 9"` links each of 20 nodes to 8 others, two hops apart at most, in place of all 19. The
 layouts of 26 and 30 nodes need a Docker VM of 20 and 24 GB: a node takes up to 570 MB. `SCALE` multiplies the rates, bursts and queues of the links and, unless
 `PROOF_BYTES` is set, the 200,000 bytes of a proof. `COMMITTEES` (16), `SMALL_NODES`, `LARGE_NODES`, `RELAYS` and
 `QUEUE_PKTS` are in the headers of `scripts/run.sh` and `scripts/net.sh`. `NO_JITTER=1` shapes without the jitter

@@ -171,6 +171,7 @@ coding, and from both.
 7. **The push arms**: `C`, `C-a2`, `C32`, `C32-a2`.
 8. **What the shaper itself does**: without its jitter, and with a queue ten times as long.
 9. **Second runs** of steps 3 and 5 to 7.
+11. **Not every node linked**: 8 peers per node, at the rates and proofs of 19, so that only the links change.
 10. **Report**: `REPORT-devnet.md`, with the tables and one figure. Its tables are generated: the prose around
     them is not, so a number that moves with a new run has to be moved by hand.
 
@@ -224,9 +225,18 @@ queue is 1,000 packets per direction (both from the source of Brakebear).
 - [x] 6 The other scale: the same order of the levers at 14 nodes.
 - [x] 7 Push arms: erasure coding 63% for a small node, the cap nothing.
 - [x] 8 The shaper: 12% without its jitter, nothing from a longer queue.
-- [ ] 9 Second runs of steps 3 and 5 to 7: running.
-- [x] 10 Report: `REPORT-devnet.md` (`5e8ecd37aa`), to be brought up to date when the second runs are in.
+- [x] 9 Second runs of the request limit arms and of the 14 nodes. Those of the push arms and of 4 and 8 requests
+      per peer were dropped for time: each rests on one run.
+- [x] 10 Report: `REPORT-devnet.md`, corrected after a second independent review.
+- [x] 11 Not every node linked: 8 peers per node, two nodes in five peers of the publisher as on a devnet. The
+      levers keep their order: 64% for 64 requests per peer, 59% for erasure coding with 4, 42% for erasure coding,
+      3% for the cap.
+- [x] 12 A short post, `post/README.md` with its two figures, published at the user's word as the public
+      repository `satushh/woof-devnet-model`. The branch itself is not pushed.
 
-The second runs come from `followups3.sh` in the scratch folder of the session that wrote this plan. If that session is gone: the raw output of every finished run is under `../ec-experiment-out/` (`devnet20`,
+Not run, and named in the report as still to measure: erasure coding with 2 requests per peer, with one spare
+request, and with spare requests at a higher limit, and the cap as written with a higher limit.
+
+Every sweep has ended. If that session is gone: the raw output of every finished run is under `../ec-experiment-out/` (`devnet20`,
 `devnet14`, `devnet20-nojitter`, `devnet20-longqueue`), a run is finished when its `run.log` ends with `done:`, and
 `scripts/analyze_devnet.py` takes only those.

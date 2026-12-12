@@ -22,27 +22,30 @@ A median is over the pairs of every run of an arm. A percentage compares two suc
 
 1. **The cap does what it was proposed for, and little beyond.** With one request per peer, as the EIP has it, it
    removes a third to three quarters of the packets the uplink of a small node drops. The time a small node needs
-   falls by 6% to 15%, and a supernode needs 3% to 11% more, which fits its learning later who holds what. On the
-   push profile of devnet-3 the cap does not shorten the time of a small node.
+   falls by 6% to 15%, and by 3% where a node has 8 peers. A supernode needs 3% to 11% more, which fits its
+   learning later who holds what. On the push profile of devnet-3 the cap does not shorten the time of a small
+   node.
 2. **Erasure coding is the larger of the two**, for every class of node and on both profiles: 49% less for a small
    node on announce and pull and 63% on the push profile, 33% and 54% for a supernode. The gain holds when every
    arm is made to publish the same number of aggregates: 46% for a small node.
 3. **The rule that neither change touches moves the most.** A node may ask a peer for one chunk of an aggregate at a
    time. With that limit at 64 and nothing else changed, a small node needs 72% less time and its uplink drops 99%
-   fewer packets. The commit that adds the cap keeps the limit at one. Two cautions. With a large limit this
-   engine asks one peer for many chunks in one message. And in this model that peer can be the publisher itself,
-   for every node: how much of the 72% is owed to that is not measured.
-4. **With erasure coding a limit of four did as well as 64 did with plain chunks.** And at one request per peer,
-   two spare requests, which only a coded proof can use, took a supernode from 0.62 s to 0.39 s.
+   fewer packets. The commit that adds the cap keeps the limit at one. With a large limit this engine asks one
+   peer for many chunks in one message, and where every node is linked that peer can be the publisher itself. That
+   is not what makes the effect: with 8 peers per node, so that two nodes in five are peers of the publisher as on
+   a devnet, the limit at 64 still takes 64% off.
+4. **With erasure coding a limit of four did as well as 64 did with plain chunks**, and nearly as well with 8
+   peers per node: 59% against 64%. At one request per peer, two spare requests, which only a coded proof can use,
+   took a supernode from 0.62 s to 0.39 s.
 5. **The cap and the limit have to be judged together.** With plain chunks and 64 requests per peer, the cap at two
    peers per round cost a small node 16% and a supernode 78%.
 6. **Gossipsub** is the fastest for a supernode (0.12 s) and has the worst tail for a small node: 4.8 s at the 95th
    percentile, 6.7% of its aggregates not there when the next slot starts, its uplink 87% used on average.
 
 These are numbers of a model with 19 peers per node, every node linked to every other, where a devnet node has
-about 70 peers among 182 nodes. A second scale of 14 nodes gave the same order of the three levers for a small
-node, and the gain of erasure coding survived two changes to the shaper. The sizes will differ on a devnet: "How
-far this carries" says where and why.
+about 70 peers among 182 nodes. A second scale of 14 nodes, and a network where each node has 8 peers, gave the
+same order of the three levers for a small node, and the gain of erasure coding survived two changes to the
+shaper. The sizes will differ on a devnet: "How far this carries" says where and why.
 
 ## The figure
 
@@ -515,22 +518,23 @@ median and 1.05 s against 4.82 s at the 95th percentile, for a fifth of the byte
 ### 8. Another scale: 14 nodes
 
 The same arms on 14 nodes: 13 peers each, all linked again, two small and two large nodes, every load times
-13 / 70 (proofs of 37,120 bytes, queues of 186 packets), and the cap at one peer per round. One run each.
+13 / 70 (proofs of 37,120 bytes, queues of 186 packets), and the cap at one peer per round. Two runs for the two
+by two, one for the request limit.
 
 For a small node the three levers come in the same order. 64 requests per peer take 67% off its time (72% at 20
-nodes), erasure coding 48% (49%), the cap 6% (15%). What erasure coding gives a small node does not move with the
+nodes), erasure coding 48% (49%), the cap 7% (15%). What erasure coding gives a small node does not move with the
 scale. The cap gives a small node less with 13 peers than with 19, and it costs a supernode more, 21% against 11%.
 
 Not everything holds. On top of erasure coding the cap costs a supernode nothing at 20 nodes and 38% at 14 (0.43 s
-to 0.59 s). And the two scales are close, both fully linked: they are no trend to 70 peers, and they do not test
-what full connectivity does to the request limit.
+to 0.59 s). And the two scales are close, both fully linked: they are no trend to 70 peers. What full linking does to the
+request limit is in section 10.
 
 |  | Runs | Small nodes | Large nodes | Supernodes | All nodes | Small nodes without one when the next slot starts | Packets a small node's uplink drops per slot |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| WAP, plain chunks, every peer told at once (`A`) | 1 | 2.88 / 3.25 | 1.45 / 1.97 | 0.89 / 1.44 | 1.01 / 3.00 | 0.0% | 1,704 |
-| WAP, plain chunks, cap of 1 (`A-a1`) | 1 | 2.70 / 3.13 | 1.48 / 2.02 | 1.08 / 1.45 | 1.20 / 2.86 | 0.0% | 488 |
-| WAP, erasure coding, every peer told at once (`B32`) | 1 | 1.49 / 1.72 | 0.95 / 1.26 | 0.43 / 0.98 | 0.72 / 1.56 | 0.0% | 607 |
-| WAP, erasure coding, cap of 1 (`B32-a1`) | 1 | 1.39 / 1.61 | 1.03 / 1.41 | 0.59 / 1.14 | 0.73 / 1.48 | 0.0% | 159 |
+| WAP, plain chunks, every peer told at once (`A`) | 2 | 2.88 / 3.33 | 1.45 / 1.90 | 0.89 / 1.45 | 1.00 / 3.01 | 0.0% | 1,706 |
+| WAP, plain chunks, cap of 1 (`A-a1`) | 2 | 2.67 / 3.10 | 1.49 / 2.02 | 1.08 / 1.47 | 1.20 / 2.81 | 0.0% | 483 |
+| WAP, erasure coding, every peer told at once (`B32`) | 2 | 1.49 / 1.78 | 0.94 / 1.24 | 0.43 / 0.98 | 0.72 / 1.57 | 0.3% | 625 |
+| WAP, erasure coding, cap of 1 (`B32-a1`) | 2 | 1.39 / 1.62 | 1.04 / 1.41 | 0.59 / 1.13 | 0.74 / 1.48 | 0.0% | 162 |
 | Plain chunks, 64 requests per peer (`A-w64`) | 1 | 0.95 / 1.48 | 0.47 / 0.85 | 0.23 / 0.60 | 0.35 / 1.11 | 0.0% | 44 |
 | Erasure coding, 64 requests per peer (`B32-w64`) | 1 | 0.81 / 1.10 | 0.41 / 0.80 | 0.21 / 0.49 | 0.29 / 0.89 | 0.0% | 48 |
 
@@ -538,14 +542,14 @@ Change against `A` at 14 nodes:
 
 | | Small: median | Small: p95 | Large: median | Supernode: median | All nodes: median | All nodes: p95 | Packets a small node's uplink drops | Announcements a small node sends | Announcements a node sends |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| The cap at the devnet's ratio, 1 peer per round (`A-a1`) | -6% | -4% | +2% | +21% | +19% | -5% | -71% | -51% | -72% |
-| Erasure coding (`B32`) | -48% | -47% | -35% | -52% | -29% | -48% | -64% | -43% | -56% |
-| Both (`B32-a1`) | -52% | -50% | -29% | -34% | -27% | -51% | -91% | -77% | -84% |
+| The cap at the devnet's ratio, 1 peer per round (`A-a1`) | -7% | -7% | +3% | +21% | +20% | -7% | -72% | -51% | -71% |
+| Erasure coding (`B32`) | -48% | -47% | -35% | -52% | -28% | -48% | -63% | -42% | -55% |
+| Both (`B32-a1`) | -52% | -51% | -28% | -33% | -27% | -51% | -91% | -76% | -83% |
 
 | | Small: median | Small: p95 | Large: median | Supernode: median | All nodes: median | All nodes: p95 | Packets a small node's uplink drops |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 64 requests per peer (`A-w64`) | -67% | -54% | -68% | -74% | -66% | -63% | -97% |
-| Erasure coding, 64 requests per peer (`B32-w64`) | -72% | -66% | -72% | -76% | -71% | -70% | -97% |
+| 64 requests per peer (`A-w64`) | -67% | -56% | -68% | -74% | -65% | -63% | -97% |
+| Erasure coding, 64 requests per peer (`B32-w64`) | -72% | -67% | -72% | -76% | -71% | -70% | -97% |
 
 The same changes at 20 nodes:
 
@@ -588,6 +592,52 @@ With a queue ten times as long, 2,714 packets:
 | WAP, plain chunks, every peer told at once (`A`) | 1 | 3.06 / 3.68 | 1.09 / 1.47 | 0.85 / 1.21 | 0.96 / 3.23 | 0.0% | 383 | 1,432 |
 | WAP, erasure coding, every peer told at once (`B32`) | 1 | 1.35 / 1.62 | 0.82 / 1.08 | 0.49 / 0.99 | 0.63 / 1.44 | 0.0% | 0 | 250 |
 
+### 10. Not every node linked: 8 peers per node
+
+In every run above each node is a peer of every other, so every node is a peer of the publisher. On a devnet two
+nodes in five are. Here each node keeps 8 of its 19 peers, chosen so that any two nodes are two hops apart at
+most: 42% of the nodes are peers of a publisher. Rates, queues and proofs stay as with 19 peers, so that only the
+links change. One run each.
+
+The levers keep their order and most of their size. 64 requests per peer take 64% off the time of a small node,
+where it was 72% with every node linked. Erasure coding takes 42% off, where it was 49%, and erasure coding with
+four requests per peer 59%, where it was 72%. So the effect of the request limit is not owed to every node being
+a peer of the publisher: with three nodes in five two hops away it is nearly as large.
+
+Two things change. Plain chunks with 64 requests per peer are now ahead of erasure coding with four, 0.99 s
+against 1.13 s for a small node, where the two were level. And the cap gives a small node 3%, not 15%, though its
+queue still drops 60% fewer packets: a node with 8 peers has less to announce, and the queue of a small node drops
+a quarter of what it drops with 19 peers.
+
+With fewer peers to pull from, the protocol as specified is slower for the well connected: a supernode needs
+1.45 s, not 0.93 s.
+
+|  | Runs | Small nodes | Large nodes | Supernodes | All nodes | Small nodes without one when the next slot starts | Packets a small node's uplink drops per slot | Aggregates per committee |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| WAP, plain chunks, every peer told at once (`A`) | 1 | 2.75 / 3.32 | 1.72 / 2.41 | 1.45 / 2.14 | 1.58 / 2.92 | 0.0% | 606 | 1.76 |
+| WAP, plain chunks, cap of 2 (`A-a2`) | 1 | 2.65 / 3.29 | 1.71 / 2.49 | 1.52 / 2.04 | 1.66 / 2.86 | 0.0% | 240 | 1.75 |
+| WAP, erasure coding, every peer told at once (`B32`) | 1 | 1.60 / 2.03 | 1.11 / 1.45 | 0.92 / 1.34 | 1.02 / 1.77 | 0.0% | 304 | 1.60 |
+| Plain chunks, 64 requests per peer (`A-w64`) | 1 | 0.99 / 1.65 | 0.55 / 1.08 | 0.52 / 1.11 | 0.56 / 1.27 | 0.0% | 91 | 1.33 |
+| Erasure coding, 4 requests per peer (`B32-w4`) | 1 | 1.13 / 1.56 | 0.63 / 1.10 | 0.57 / 1.08 | 0.61 / 1.32 | 0.0% | 165 | 1.36 |
+
+Change against `A` with 8 peers per node:
+
+| | Small: median | Small: p95 | Large: median | Supernode: median | All nodes: median | All nodes: p95 | Packets a small node's uplink drops |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| The cap, 2 peers per round (`A-a2`) | -3% | -1% | -0% | +5% | +5% | -2% | -60% |
+| Erasure coding (`B32`) | -42% | -39% | -36% | -36% | -35% | -39% | -50% |
+| 64 requests per peer (`A-w64`) | -64% | -50% | -68% | -64% | -65% | -56% | -85% |
+| Erasure coding and 4 requests per peer (`B32-w4`) | -59% | -53% | -63% | -61% | -61% | -55% | -73% |
+
+The same changes with every node linked, 19 peers per node:
+
+| | Small: median | Small: p95 | Large: median | Supernode: median | All nodes: median | All nodes: p95 | Packets a small node's uplink drops |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| The cap, 2 peers per round (`A-a2`) | -15% | -13% | -3% | +11% | +10% | -15% | -73% |
+| Erasure coding (`B32`) | -49% | -46% | -27% | -33% | -19% | -48% | -51% |
+| 64 requests per peer (`A-w64`) | -72% | -60% | -68% | -66% | -62% | -67% | -99% |
+| Erasure coding and 4 requests per peer (`B32-w4`) | -72% | -67% | -66% | -69% | -63% | -71% | -96% |
+
 ## How far this carries
 
 These are numbers of the model. What should carry to the devnets is what each change does and, as far as the runs
@@ -607,14 +657,12 @@ show it, why. The sizes should not be quoted for a devnet.
   packets. The two are counted at different places, the engine and the kernel, so the share is rough: a third.
   With 70 peers it would be larger. That does not make the measured gain a lower bound: a queue that overflows
   does not answer in proportion, and the model may sit closer to that edge than a devnet node, or further.
-- **The request limit, in particular.** Every node here is a peer of the publisher, so with 64 requests per peer a
-  node can take a whole proof from the publisher in one round trip. How much of the 72% that explains is not
-  measured: both scales are fully linked. On a devnet two nodes in five are peers of the publisher, and the
-  publisher has 70 of them to serve with proofs of full size: 14 MB at once, which takes a supernode 0.1 s and a
-  small node 7 s. Here it is 1 MB, 2 s for a small node. What a large limit costs the aggregates that small and
-  large nodes publish is therefore understated here (section 5). One piece of evidence from outside this model:
-  the first experiment had ten nodes with four peers each and up to three hops, and there lifting the limit took
-  the median from 2.93 s to 0.69 s.
+- **The request limit, in particular.** Where every node is a peer of the publisher, a node with 64 requests per
+  peer can take a whole proof from the publisher in one round trip. Section 10 unlinks most of them, and the
+  effect stays: 64% against 72%. The first experiment, ten nodes with four peers each and up to three hops, found
+  the same: 2.93 s to 0.69 s. What stays unknown is the size with 70 peers. And one cost is understated here: on a
+  devnet a publisher has 70 peers to serve with proofs of full size, 14 MB at once, which takes a supernode 0.1 s
+  and a small node 7 s. Here it is 1 MB, 2 s for a small node (section 5).
 - **Validators.** Committees of one or two: an aggregate carries one or two signatures, and suppression has one
   later aggregator to act on, not three.
 - **Padded proofs.** The model leaves out what leanVM costs: proving, merging and verifying a proof. On a devnet
@@ -632,8 +680,8 @@ show it, why. The sizes should not be quoted for a devnet.
    nodes, 3% to 11%. For the push branch the model gives no reason: no time gained for a small node, a quarter
    lost for a supernode.
 2. **Reopen `MAX_REQUESTS_PER_PEER`.** The commit closes that question, and in both experiments it is the lever
-   with the largest effect. Eight requests per peer already took 57% off the time of a small node and three
-   quarters off what its uplink drops. The runs do not say which value is right. What a reopened question has to
+   with the largest effect, and it holds where most nodes are two hops from the publisher. Eight requests per peer
+   already took 57% off the time of a small node and three quarters off what its uplink drops. The runs do not say which value is right. What a reopened question has to
    cover: what the serving side accepts, clients with different values, how requests spread over peers, and what a
    publisher with a slow uplink can bear. A small value is the safe direction: a large one lets every peer ask the
    publisher for the whole proof.
@@ -671,6 +719,8 @@ gain come from suppression. It asked for what the request limit flag does in thi
 result, with the full connectivity of the model, and for the recommendations to keep to the combinations that
 were run. Sections 4, 5 and 8, the answer and "What to do" were rewritten for it.
 
+Both reviews named the full linking of the model as its largest unknown. Section 10 was run after them.
+
 Three things it asked for cannot be done here: a trace of a small node of a devnet to calibrate the model against,
 the same comparison with 70 peers and proofs at full size, and a record of which request brought which chunk.
 
@@ -706,5 +756,5 @@ uv run --with matplotlib python3 ec-experiment/scripts/analyze_devnet.py "$OUT" 
 | `data/devnet/summary.md` | Every table of the analysis at 20 nodes, by node class |
 | `data/devnet/held.csv`, `nodes.csv`, `committees.csv`, `uplink.csv` | The distributions and the counters behind them |
 | `data/devnet/announce-cap-and-erasure-coding.png` | The figure |
-| `data/devnet-14/`, `data/devnet-nojitter/`, `data/devnet-longqueue/` | The same for the other scale and the two changes to the shaper |
+| `data/devnet-14/`, `data/devnet-8peers/`, `data/devnet-nojitter/`, `data/devnet-longqueue/` | The same for the other scale, for 8 peers per node and for the two changes to the shaper |
 | `../ec-experiment-out/` | Raw output of every run: telemetry, counters, queue samples, logs. Not committed |

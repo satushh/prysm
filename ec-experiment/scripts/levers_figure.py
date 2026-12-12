@@ -2,10 +2,11 @@
 """Draws the bar chart of the post about the devnet model: how much less time a small node and a supernode need to
 hold a verified aggregate under each change, against WOOF announce and pull as specified.
 
-    levers_figure.py <dir> <figure.png>
+    levers_figure.py <dir> <figure.png> [<dir of the runs with 8 peers per node>]
 
 <dir> is the output of analyze_devnet.py --full at 20 nodes: the chart needs its coverage.csv, the pairs of every
-run, to take the median of an arm over all its runs.
+run, to take the median of an arm over all its runs. With the third argument the note under the chart says what
+the same changes give a small node where each node has 8 peers.
 """
 
 import csv
@@ -30,16 +31,29 @@ LEVERS = [
 SERIES = [("small", "Small nodes", analyze.FIGURE_COLORS["plain"]), ("super", "Supernodes", analyze.FIGURE_COLORS["coded"])]
 
 
-def main():
-    source, dest = sys.argv[1], sys.argv[2]
+def medians(source):
+    """Returns the median time to hold per (arm, node class) over every run of the arm, and the runs of each arm."""
     held, runs = {}, {}
     with open(os.path.join(source, "coverage.csv")) as f:
         for r in csv.DictReader(f):
             runs.setdefault(r["arm"], set()).add(r["run"])
             if r["first_verified_ms"] != "":
                 held.setdefault((r["arm"], r["node_class"]), []).append(float(r["first_verified_ms"]))
-    median = {k: analyze.percentile(v, 50) for k, v in held.items()}
+    return {k: analyze.percentile(v, 50) for k, v in held.items()}, runs
+
+
+def main():
+    source, dest = sys.argv[1], sys.argv[2]
+    median, runs = medians(source)
     levers = [(arm, label) for arm, label in LEVERS if (arm, "small") in median]
+    note = "Every node is a peer of the publisher here, which is true of two nodes in five on a devnet."
+    if len(sys.argv) > 3:
+        sparse, _ = medians(sys.argv[3])
+        gains = [f"{100.0 * (sparse[(BASE, 'small')] - sparse[(arm, 'small')]) / sparse[(BASE, 'small')]:.0f}%"
+                 for arm in ("A-w64", "B32-w4", "B32") if (arm, "small") in sparse]
+        if len(gains) == 3:
+            note = ("Where each node has 8 peers, so that two nodes in five are peers of the publisher as on a devnet, a small node needs "
+                    f"{gains[0]}, {gains[1]} and {gains[2]} less in rows 1, 2 and 5.")
 
     import matplotlib
 
@@ -88,7 +102,7 @@ def main():
              ha="left", va="top", fontsize=9.5, color=ink2)
     fig.text(0.012, 0.03,
              f"A model of the PQ devnets: 20 Prysm nodes, each linked to the 19 others, shaped as the devnets are, 16 committees per slot. {len(runs[BASE])} runs of 32 slots as specified.\n"
-             "Every node is a peer of the publisher here, which is true of two nodes in five on a devnet: the bars of the request limit are the ones this flatters most.",
+             + note,
              ha="left", va="bottom", fontsize=8.5, color=ink2, linespacing=1.5)
     fig.savefig(dest, dpi=170, facecolor="white")
     print(dest)
