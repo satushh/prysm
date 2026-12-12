@@ -44,6 +44,10 @@ type ProofBackend interface {
 // Every client on a network must use the same backend.
 var Proofs ProofBackend = concatenation{}
 
+// PublishCoveredAggregates makes an aggregator publish its aggregate even when its node already holds one that covers
+// it. Debug only: an experiment sets it so that every run publishes as many aggregates, however fast they spread.
+var PublishCoveredAggregates bool
+
 // BackendObserver is called once the inputs of one backend call are fixed. The functions it returns mark the start of that call and report its return.
 type BackendObserver func(children, signatures, messages int) (started func(), finished func(returned time.Time, proofBytes int, err error))
 

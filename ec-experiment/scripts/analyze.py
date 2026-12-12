@@ -576,7 +576,7 @@ def gossip_traffic(run_dir):
 def counter_rows(arm, run, run_dir, meta):
     rows = []
     withholders = {int(n) for n in meta.get("withhold", "").split(",") if n}
-    traffic = gossip_traffic(run_dir) if meta.get("image_tag") == "gossipsub" else {}
+    traffic = gossip_traffic(run_dir) if meta.get("image_tag", "").startswith("gossipsub") else {}
     for scenario in meta["scenarios"].split():
         wire_start = read_wire(os.path.join(run_dir, "metrics", f"{scenario}-start-wire.txt"))
         wire_end = read_wire(os.path.join(run_dir, "metrics", f"{scenario}-end-wire.txt"))

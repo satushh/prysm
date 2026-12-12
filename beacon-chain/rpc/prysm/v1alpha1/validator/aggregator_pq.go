@@ -81,7 +81,7 @@ func (vs *Server) SubmitSignedAggregateAndProofPQ(ctx context.Context, signed *e
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "Could not check the seen aggregates: %v", err)
 	}
-	if redundant {
+	if redundant && !pq.PublishCoveredAggregates {
 		link.Duty.Complete("suppressed", pqtel.ReasonAlreadyCovered)
 		return &ethpb.SignedAggregateSubmitResponse{AttestationDataRoot: root[:]}, nil
 	}

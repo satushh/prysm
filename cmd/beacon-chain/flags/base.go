@@ -372,6 +372,12 @@ var (
 		Usage:  "Debug only. Attestation proofs are the signatures padded to that many bytes, in place of leanVM proofs. Every beacon node of the network must use the same value.",
 		Hidden: true,
 	}
+	// PQDebugPublishCoveredAggregates turns off the suppression of covered aggregators, for experiments.
+	PQDebugPublishCoveredAggregates = &cli.BoolFlag{
+		Name:   "pq-debug-publish-covered-aggregates",
+		Usage:  "Debug only. An aggregator publishes its aggregate even when the node already holds one that covers it.",
+		Hidden: true,
+	}
 	PQMeasurement = &cli.BoolFlag{
 		Name:  "pq-measurement",
 		Usage: "Runs PQ timing experiments on a beacon node with no validators. It joins every attestation subnet, proves one committee and merges one block proof every three slots from live gossip, and never publishes the result.",

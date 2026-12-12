@@ -24,6 +24,11 @@ import (
 )
 
 func configurePQProver(cliCtx *cli.Context) error {
+	if cliCtx.Bool(flags.PQDebugPublishCoveredAggregates.Name) {
+		pq.PublishCoveredAggregates = true
+		log.Warn("Debug: aggregators publish their aggregate even when the node already holds one that covers it")
+	}
+
 	// Debug: padded proofs in place of leanVM proofs, for experiments with many nodes on one machine.
 	if size := cliCtx.Int(flags.PQDebugPaddedProofs.Name); size != 0 {
 		backend, err := pq.NewPaddedBackend(size)

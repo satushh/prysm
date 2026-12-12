@@ -54,6 +54,16 @@ LONG_WAIT_MS = 100.0
 QUEUE_LINE = re.compile(r"Sent (\d+) bytes (\d+) pkt \(dropped (\d+), overlimits (\d+).*?backlog (\d+)([KM]?)b (\d+)p")
 
 
+def finished(run_dir):
+    """Returns whether run.sh ended the run: its log then holds a line "done:". A run in progress, or one that
+    failed or was voided by a stall of the machine, does not."""
+    path = os.path.join(run_dir, "run.log")
+    if not os.path.exists(path):
+        return False
+    with open(path) as f:
+        return any("] done: " in line for line in f)
+
+
 def node_class(meta, node):
     if str(node) in meta.get("small", "").split():
         return "small"
@@ -350,8 +360,9 @@ def summarize(metas, coverage, pairs, committees, nodes, profiles, dest):
         "### The network of these runs",
         "",
         f"{one['nodes']} nodes, every node linked to the others. Small nodes: {one.get('small', '')}. Large nodes: {one.get('large', '')}. "
-        f"{one.get('committees', '')} committees per slot. Rates of the devnet classes times {one.get('scale', '')}. "
-        f"Uplink queue of {one.get('queue_pkts', '')} packets at least.",
+        f"{one.get('committees', '')} committees per slot, proofs of {int(one.get('proof_bytes', 0)):,} bytes. Rates of the devnet classes times {one.get('scale', '')}. "
+        f"Queue of a direction of a small or large node: {round(float(one.get('queue_pkts', 0)) * float(one.get('scale', 1)))} packets"
+        + (", without jitter." if one.get("no_jitter") else "."),
         "",
         "### Every arm",
         "",
@@ -369,11 +380,13 @@ def summarize(metas, coverage, pairs, committees, nodes, profiles, dest):
             f"### {CLASS_TITLES[c]}",
             "",
             "Time for a node to hold a verified aggregate of a committee, in ms after the first aggregator of the committee",
-            "published, over the nodes that did not publish for it. Late: not held when the next slot starts. Bytes and",
-            "messages are what a node sends per slot. Uplink and downlink: every beacon-to-beacon byte against the rate of",
-            f"the node. Queue wait: the time the queue takes to drain at that rate, sampled four times a second; long is over {LONG_WAIT_MS:.0f} ms.",
+            "published, over the nodes that did not publish for it and came to hold one. Bytes and",
+            "messages are what a node sends per slot, as the engine counts them. Uplink and downlink: every beacon-to-beacon",
+            "byte against the rate of the node, and the packets its queue dropped, over 32 slots that start a few seconds",
+            f"after the window. Backlog: the time the queue would take to drain at that rate, sampled four times a second; long is over {LONG_WAIT_MS:.0f} ms.",
+            "It is not the time a packet waits: netem also holds the packets it delays.",
             "",
-            "| Arm | Held, p50 / p95 / p99 | Late | Never | Announcements sent per slot | kB sent per slot: announcements / requests / chunks | Uplink: kB per slot | used | wait, worst p95 | long waits | packets dropped per slot | Downlink: kB per slot | used | wait, worst p95 | packets dropped per slot | Request timeouts per slot | Block applied, s |",
+            "| Arm | Held, p50 / p95 / p99 | Not held when the next slot starts | Never held | Announcements sent per slot | kB sent per slot: announcements / requests / chunks | Uplink: kB per slot | used | backlog, worst p95 | long backlog | packets dropped per slot | Downlink: kB per slot | used | backlog, worst p95 | packets dropped per slot | Request timeouts per slot | Block applied, s |",
             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
         for a in arms:
@@ -389,7 +402,8 @@ def summarize(metas, coverage, pairs, committees, nodes, profiles, dest):
     if profiles:
         lines += ["### The uplink of a small node, second by second", "",
                   "Packets a small node offers its uplink in each second of the slot, per slot, and in brackets the share the queue",
-                  "drops. Aggregates are due 7.2 s into the slot, blocks at its start.", "",
+                  "drops. Aggregates are due 7.2 s into the slot, blocks at its start. Sent packets and dropped ones are counted as",
+                  "the kernel counts them, and the samples carry whole seconds, so a second is approximate.", "",
                   "| Arm | " + " | ".join(f"{sec} s" for sec in range(int(SLOT_S))) + " |", "|---|" + "---:|" * int(SLOT_S)]
         for a in arms:
             rows = [r for r in profiles if r["arm"] == a and r["node_class"] == "small"]
@@ -436,7 +450,7 @@ def summarize(metas, coverage, pairs, committees, nodes, profiles, dest):
                 lines += [
                     f"{CLASS_TITLES[c]}.",
                     "",
-                    "| | Held, p50 ms | Held, p95 ms | Late | Announcements per slot | Uplink, kB per slot | Uplink packets dropped per slot | Request timeouts per slot |",
+                    "| | Held, p50 ms | Held, p95 ms | Not held when the next slot starts | Announcements per slot | Uplink, kB per slot | Uplink packets dropped per slot | Request timeouts per slot |",
                     "|---|---:|---:|---:|---:|---:|---:|---:|",
                 ]
                 ref = stats[plain][c]
@@ -620,6 +634,9 @@ def main():
         for run in sorted(os.listdir(arm_dir)):
             run_dir = os.path.join(arm_dir, run)
             if not os.path.exists(os.path.join(run_dir, "meta.json")) or not os.path.exists(os.path.join(run_dir, "telemetry.jsonl")):
+                continue
+            if not finished(run_dir):
+                print(f"{arm}/{run}: left out, it is not finished or it failed", file=sys.stderr)
                 continue
             with open(os.path.join(run_dir, "meta.json")) as f:
                 if json.load(f).get("model") != "devnet":

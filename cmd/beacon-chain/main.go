@@ -158,6 +158,7 @@ var appFlags = []cli.Flag{
 	flags.SlasherDirFlag,
 	flags.PQProverThreads,
 	flags.PQDebugPaddedProofs,
+	flags.PQDebugPublishCoveredAggregates,
 	flags.PQMeasurement,
 	flags.PQTimingOutput,
 	flags.TelemetryEvents,
