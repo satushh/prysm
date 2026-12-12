@@ -4,7 +4,7 @@
 
 ### Every arm
 
-| Arm | Runs | Slots | Aggregates per committee | Duties not served per committee | Committees without an aggregate | Signers of the first aggregate | Proofs received then ignored | Proofs never received | MB on the topic per aggregate | Times a node tells a peer about an aggregate |
+| Arm | Runs | Slots | Aggregates per committee | Duties not served per committee | Committees without an aggregate | Signers of the first aggregate | Proofs received then ignored | Proofs never received | MB on the topic per aggregate | Announcements of an aggregate a node sends a peer, requests not counted |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | A: WAP | 1 | 32 | 1.54 | 0.00 | 0.0% | 1.8 | 37% | 0% | 1.83 | 7.8 |
 | B32: WAP + EC | 1 | 32 | 1.30 | 0.00 | 0.0% | 1.8 | 24% | 0% | 1.45 | 4.6 |

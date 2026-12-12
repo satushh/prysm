@@ -12,41 +12,46 @@ packets per slot and a small node needs three times as long as a supernode to ho
 |---|---:|---:|---:|
 | nothing changed | 2.85 s | 2,409 | 3 |
 | the announce cap as written, six peers per round | 2.69 s (6% less) | 1,515 (37% fewer) | 3 |
-| the cap at the devnet's ratio of peers, two per round | 2.42 s (15% less) | 643 (73% fewer) | 3 |
+| the cap close to the devnet's ratio of peers, two per round | 2.42 s (15% less) | 643 (73% fewer) | 3 |
 | erasure coding | 1.45 s (49% less) | 1,180 (51% fewer) | 3 |
 | both | 1.29 s to 1.34 s (53% to 55% less) | 331 to 761 (68% to 86% fewer) | 3 |
 | neither, and 64 requests per peer where the EIP has one | 0.81 s (72% less) | 33 (99% fewer) | 2 |
 | erasure coding and four requests per peer | 0.79 s (72% less) | 88 (96% fewer) | 2 |
 
-1. **The cap does what it was proposed for, and little beyond.** It removes a third to three quarters of the
-   packets the uplink of a small node drops. The time a small node needs falls by 6% to 15%, and a supernode needs
-   3% to 11% more, since it learns later who holds what. On the push profile of devnet-3 the cap gives a small
-   node nothing.
-2. **Erasure coding is the larger of the two**, for every class of node and on both profiles: 49% less for a small
-   node on announce and pull and 63% on the push profile, 33% and 54% for a supernode. Three of the 49 points come
-   from publishing fewer aggregates, the rest from the transport.
-3. **The rule that neither change touches matters most.** A node may ask a peer for one chunk of an aggregate at a
-   time. With that limit at 64 a small node needs 72% less time and its uplink drops 99% fewer packets, with no
-   cap: the storm of small packets is made by pulling one chunk per peer and round trip. The commit that adds the
-   cap keeps this rule.
-4. **Erasure coding makes a small limit enough.** A coded proof with four requests per peer spreads as fast as a
-   plain one with 64. Two spare requests, which only a coded proof can use, take 37% more off the time of a
-   supernode.
-5. **The cap and the limit belong together.** With 64 requests per peer the cap costs a small node 16% and a
-   supernode 78%.
-6. **Gossipsub** is the fastest for a supernode (0.12 s) and the worst for a small node: 4.8 s at the 95th
-   percentile, 6.7% of its aggregates not there when the next slot starts, its uplink 87% used all slot long.
+A median is over the pairs of every run of an arm. A percentage compares two such medians: the runs are not paired.
 
-These are numbers of a model with 19 peers per node, where a devnet node has about 70. The order of the levers
-held at a second scale and under two variants of the shaper. The sizes will differ on a devnet: "How far this
-carries" says where and why.
+1. **The cap does what it was proposed for, and little beyond.** With one request per peer, as the EIP has it, it
+   removes a third to three quarters of the packets the uplink of a small node drops. The time a small node needs
+   falls by 6% to 15%, and a supernode needs 3% to 11% more, which fits its learning later who holds what. On the
+   push profile of devnet-3 the cap does not shorten the time of a small node.
+2. **Erasure coding is the larger of the two**, for every class of node and on both profiles: 49% less for a small
+   node on announce and pull and 63% on the push profile, 33% and 54% for a supernode. The gain holds when every
+   arm is made to publish the same number of aggregates: 46% for a small node.
+3. **The rule that neither change touches moves the most.** A node may ask a peer for one chunk of an aggregate at a
+   time. With that limit at 64 and nothing else changed, a small node needs 72% less time and its uplink drops 99%
+   fewer packets. The commit that adds the cap keeps the limit at one. Two cautions. With a large limit this
+   engine asks one peer for many chunks in one message. And in this model that peer can be the publisher itself,
+   for every node: how much of the 72% is owed to that is not measured.
+4. **With erasure coding a limit of four did as well as 64 did with plain chunks.** And at one request per peer,
+   two spare requests, which only a coded proof can use, took a supernode from 0.62 s to 0.39 s.
+5. **The cap and the limit have to be judged together.** With plain chunks and 64 requests per peer, the cap at two
+   peers per round cost a small node 16% and a supernode 78%.
+6. **Gossipsub** is the fastest for a supernode (0.12 s) and has the worst tail for a small node: 4.8 s at the 95th
+   percentile, 6.7% of its aggregates not there when the next slot starts, its uplink 87% used on average.
+
+These are numbers of a model with 19 peers per node, every node linked to every other, where a devnet node has
+about 70 peers among 182 nodes. A second scale of 14 nodes gave the same order of the three levers for a small
+node, and the gain of erasure coding survived two changes to the shaper. The sizes will differ on a devnet: "How
+far this carries" says where and why.
 
 ## The figure
 
 ![Time for a node to hold a verified aggregate of a committee, by node class](data/devnet/announce-cap-and-erasure-coding.png)
 
-The cap drawn is the one at the devnet's ratio, two peers per round, and a node asks a peer for one chunk at a
-time, as the EIP has it, except on the yellow curve. Three runs per curve, two for the yellow one.
+The cap drawn is the one close to the devnet's ratio, two peers per round. On the blue and orange curves a node
+asks a peer for one chunk at a time, as the EIP has it. Plain chunks with 64 requests per peer are not drawn: they
+lie close to the yellow curve (section 5). Three runs per curve, two for the yellow one. The line of the next slot
+is where it starts after the median publication.
 
 ## What was compared
 
@@ -55,8 +60,9 @@ Two changes to WOOF (EIP-8529), each alone and together:
 1. **The announce cap.** Commit `2d8a596` of ethereum/EIPs#12792 adds `ANNOUNCE_PEERS` = 6. A node announces in
    rounds `ANNOUNCE_INTERVAL` (50 ms) apart, and in each round tells its current `have` to at most six peers it
    has not told yet, taking its peers in turn. Today a node tells every peer at once whenever its `have` changed.
-   Here it is `--woof-announce-peers` (`beacon-chain/p2p/woof/dissemination.go:104`), to the letter of the commit,
-   and 0 keeps today's rule.
+   Here it is `--woof-announce-peers` (`beacon-chain/p2p/woof/dissemination.go:104`), and 0 keeps today's rule.
+   It follows the commit, with two things to know: a `have` that travels with a request is not counted against
+   the six, which the text leaves open, and the engine acts every 10 ms, so a round can come up to 10 ms late.
 2. **Erasure coding.** With `--woof-ec` the 64 chunks of a proof are a Reed-Solomon code of which any 32 rebuild it
    (`beacon-chain/core/pq/proof_chunks_coding.go:106`). A chunk is twice as large, and a node stops asking once it
    holds 32.
@@ -73,8 +79,8 @@ Two changes to WOOF (EIP-8529), each alone and together:
 | `-p` | Every aggregator publishes, covered or not: the same number of aggregates on every arm |
 
 **Why two caps.** Six peers per round are a twelfth of the 70 peers of a devnet node, and a third of the 19 peers
-of a node here. `-a6` is the proposal as written. `-a2` is the proposal at the devnet's ratio: ten rounds to tell
-every peer, against twelve there.
+of a node here. `-a6` is the proposal as written. `-a2` is the proposal close to the devnet's ratio: 10.5% of the
+peers per round where six of 70 are 8.6%, ten rounds to tell every peer against twelve.
 
 ## The network
 
@@ -92,10 +98,10 @@ every peer, against twelve there.
 | WOOF | `PUSH_PEERS` 2, `ANNOUNCE_INTERVAL` 50 ms, `MAX_REQUESTS_PER_PEER` 1, `REQUEST_TIMEOUT` 500 ms plus 16 us per byte | As they are |
 
 **Shrunk in load, not in time.** What a node sends in announcements grows with its peers, and a node has 19 here
-where it has about 70 there. So everything that loads a link is multiplied by 19 / 70: the rates, the queue and
-the burst of the shaper, and the size of a proof. An announcement burst then fills a queue as it does on the
-devnet, and a proof takes as long to cross a link. Delays, timers and the slot are not touched. What such a scale
-leaves out is listed under "How far this carries".
+where it has about 70 there. So the rates, the queue and the burst of the shaper, and the size of a proof are all
+multiplied by 19 / 70. The aim is that an announcement burst weighs on a queue about as it does on the devnet, and
+that a proof takes as long to cross a link. Delays, timers and the slot are not touched. It is an approximation:
+what it leaves out is listed under "How far this carries".
 
 **The shaper** is the one the devnets use, read from its source (`ethpandaops/brakebear`,
 `internal/uplink/render.go`), in three stages per packet (`ec-experiment/scripts/net.sh:201`): the uplink of the
@@ -114,9 +120,17 @@ by one, in place of the proof, padded to a fixed size.
   nodes four times a second.
 - **The measure.** For every committee of a slot and every node that did not publish for it: the time from the
   first publication for the committee until the node holds a verified aggregate of it, whoever published the one it
-  verified first. A committee without an aggregate would count as never held: there was none.
+  verified first. Medians and percentiles are over the pairs where the node came to hold one. The pairs where it
+  did not, or not before the next slot, have their own column. Under WOOF no node missed an aggregate that was
+  published: the pairs without one are those of five committees, of some 20,000, for which nothing was published.
+  Late pairs occur on the push profile with plain chunks and on gossipsub.
 - **Runs.** Three per arm for the six WAP arms and gossipsub, the number in each table for the others. The runs of
-  a WOOF arm are 1% to 2% apart at the median of the small nodes.
+  a WOOF arm with three runs are 1% to 3% apart at the median of the small nodes, and the two runs of `A-w64` are
+  6% apart. A percentage in a table compares the medians of two arms over all their runs. The runs are not
+  paired, and the numbers of runs differ.
+- **Counting.** Announcements, requests and chunks are messages as the engine counts them. Packets are counted by
+  the kernel at the queue of the shaper. The megabytes on the topic are the bytes of those messages over all
+  nodes, not bytes on a wire. The three are not parts of one whole.
 - **Guards.** A run fails if the clock of the machine jumps (`ec-experiment/scripts/run.sh:244`): a laptop that
   sleeps freezes the network. The log of a run ends with the load and the swap of the Docker VM. One sweep was
   thrown away for the first reason, one layout of 30 nodes for the second.
@@ -125,7 +139,7 @@ by one, in place of the proof, padded to a fixed size.
 
 Every time below is the time for a node to hold a verified aggregate of a committee, in seconds after the first
 aggregator of the committee published: median / 95th percentile, over the (committee, node) pairs where the node
-did not publish for the committee.
+did not publish for the committee and came to hold one.
 
 ### 1. The model shows the problem
 
@@ -147,7 +161,8 @@ on 31.
 | Gossipsub (`D`) | 718 (2%) | 760 (5%) | 752 (2%) | 677 (1%) | 547 (1%) | 405 (0%) | 318 (0%) | 528 (0%) | 757 (1%) | 789 (1%) | 753 (1%) | 724 (1%) |
 
 Packets a small node offers its uplink in each second of the slot, per slot, and in brackets the share its queue
-drops. Blocks come at the start of the slot, aggregates 7.2 s into it.
+drops. Blocks come at the start of the slot, aggregates 7.2 s into it. The samples carry whole seconds, so a
+second is approximate, and the 32 slots they cover start a few seconds after those of the times.
 
 ### 2. The cap, the coding, and both
 
@@ -183,20 +198,21 @@ Run by run, the medians of the small nodes and of the supernodes:
 | WAP, erasure coding, cap of 2 (`B32-a2`) | 1.29, 1.29, 1.30 | 0.61, 0.61, 0.60 |
 | Gossipsub (`D`) | 1.48, 1.07, 1.08 | 0.12, 0.12, 0.11 |
 
-**The cap.** With it a node tells a peer about an aggregate 4.6 times (six peers per round) or 2.4 times (two per
-round), not 8.2. Over all nodes that is 44% and 71% fewer announcements. A small node sends 20% and 51% fewer: it
-pulls slowly, its `have` keeps changing, and it has something new to tell for longer. Its queue drops 37% and 73%
-fewer packets. The time to hold an aggregate follows only in part: 6% and 15% less at the median for small nodes,
-9% and 3% less for large ones, and 3% and 11% more for supernodes, which learn later who holds what.
+**The cap.** With it a node sends a peer 4.6 announcements about an aggregate (six peers per round) or 2.4 (two per
+round), not 8.2, requests not counted, which also carry a `have`. Over all nodes that is 44% and 71% fewer
+announcements. A small node sends 20% and 51% fewer: it pulls slowly, its `have` keeps changing, and it has
+something new to tell for longer. Its queue drops 37% and 73% fewer packets. The time to hold an aggregate follows
+only in part: 6% and 15% less at the median for small nodes, 9% and 3% less for large ones, and 3% and 11% more
+for supernodes, which fits their learning later who holds what.
 
 **Erasure coding.** 49% less for small nodes at the median (2.85 s to 1.45 s), 27% for large nodes and 33% for
 supernodes. Over all nodes 19% less at the median and 48% less at the 95th percentile. The queue of a small node
-drops half as many packets (51% fewer) although nothing changed in how nodes announce: the node sends a third of
-the requests (811 per slot, not 2,558) and gives up on 348 per slot, not 1,296.
+drops half as many packets (51% fewer) although no cap was set: the node sends a third of the requests (811 per
+slot, not 2,558) and gives up on 348 per slot, not 1,296.
 
-**Both.** 55% less for small nodes with two peers per round (1.29 s) and 53% with six (1.34 s). For small nodes
-the two gains compound: 0.85 and 0.51 of the time alone, 0.45 together. For supernodes the cap costs 11% alone and
-nothing on top of erasure coding (0.62 s and 0.60 s).
+**Both.** 55% less for small nodes with two peers per round (1.29 s) and 53% with six (1.34 s). For supernodes the
+cap costs 11% alone and nothing on top of erasure coding (0.62 s and 0.60 s) at this scale. Section 8 has a scale
+where it does cost.
 
 What else moves, per arm: the aggregates published, the requests a small node gives up on, and the bytes on the
 topic.
@@ -234,7 +250,7 @@ aggregator published. A plain proof needs all 64 chunks, a coded one any 32.
 A supernode holds 56 of the 64 chunks of a plain proof 0.48 s after its publication, and the last one at 0.93 s.
 Within a proof the last eight chunks take 0.40 s at the median on a supernode, 0.46 s on a large node and 0.59 s on
 a small one. They are not rare chunks: when a small node still misses eight, the one that will come last is
-already held by all 18 other nodes that could serve it, at the median (15 of 18 for a large node, 10 for a
+already held by all 18 other nodes besides the publisher, at the median (15 of 18 for a large node, 10 for a
 supernode). What the node waits for is its own requests. It asks a peer for one chunk at a time, picks the peer at
 random among those that announced the chunk, whatever their speed, and stays with that request until it is served
 or times out after half a second (`beacon-chain/p2p/woof/dissemination.go:157` and `:234`). The telemetry says when
@@ -253,26 +269,27 @@ and does not catch up.
 
 An aggregator that already holds an aggregate covering its own does not publish. Aggregates that spread faster
 therefore mean fewer aggregates: 1.41 per committee with erasure coding, 1.68 without, 1.02 on gossipsub. Fewer
-aggregates load every link less, so part of what looks like a faster transport is a lighter load. Two checks say
-it is a small part.
+aggregates load every link less, so part of what looks like a faster transport could be a lighter load. Two checks
+say the gain of erasure coding is still there at the same load.
 
 **Slot by slot.** Slots differ in how many aggregates are published. In the slots where 24 to 26 were, a small
-node needs 2.71 s without coding and 1.50 s with it, 45% less, against 49% over all slots. The comparison leans
+node needs 2.69 s without coding and 1.50 s with it, 44% less, against 49% over all slots. The comparison leans
 against the coding: those are the lighter slots of one arm and the heavier ones of the other.
 
-**With suppression off.** `--pq-debug-publish-covered-aggregates` makes every aggregator publish: 1.83 aggregates
-per committee on every arm, and no duty ends suppressed in these runs. Erasure coding then takes 46% off the time
-of a small node, 27% off a large one and 26% off a supernode, against 49%, 27% and 33% with suppression. So three
-of the 49 points of a small node, and seven of the 33 of a supernode, come from the lighter load. Gossipsub keeps
-its shape: 0.11 s on a supernode, 4.45 s at the 95th percentile of a small node.
+**With suppression off.** `--pq-debug-publish-covered-aggregates` makes every aggregator publish: 937 aggregates
+in each of these runs, 1.83 per committee, and no duty ends suppressed. Erasure coding then takes 46% off the time
+of a small node, 27% off a large one and 26% off a supernode. With suppression it was 49%, 27% and 33%. The runs
+are separate ones, so the two sets of figures say that the gain persists, not how many points of it suppression
+adds. Gossipsub keeps its shape: 0.11 s on a supernode, 4.45 s at the 95th percentile of a small node. In that
+gossipsub run nine nodes had lost peers by its end, the two small ones most: 14 of 19.
 
 | | Aggregates per slot | Small nodes, all slots | Small nodes, slots with 24 to 26 aggregates | Supernodes, all slots | Supernodes, slots with 24 to 26 aggregates |
 |---|---:|---:|---:|---:|---:|
-| WAP, plain chunks, every peer told at once (`A`) | 26.9 | 2.85 | 2.71 (39 slots) | 0.93 | 0.91 (39 slots) |
-| WAP, erasure coding, every peer told at once (`B32`) | 22.6 | 1.46 | 1.50 (29 slots) | 0.62 | 0.66 (29 slots) |
-| WAP, plain chunks, cap of 2 (`A-a2`) | 26.6 | 2.41 | 2.34 (37 slots) | 1.03 | 1.02 (37 slots) |
-| WAP, erasure coding, cap of 2 (`B32-a2`) | 22.4 | 1.30 | 1.33 (29 slots) | 0.61 | 0.61 (29 slots) |
-| Gossipsub (`D`) | 16.4 | 1.27 | none | 0.12 | none |
+| WAP, plain chunks, every peer told at once (`A`) | 26.9 | 2.85 | 2.69 (39 slots) | 0.93 | 0.91 (39 slots) |
+| WAP, erasure coding, every peer told at once (`B32`) | 22.6 | 1.45 | 1.50 (29 slots) | 0.62 | 0.66 (29 slots) |
+| WAP, plain chunks, cap of 2 (`A-a2`) | 26.6 | 2.42 | 2.33 (37 slots) | 1.03 | 1.02 (37 slots) |
+| WAP, erasure coding, cap of 2 (`B32-a2`) | 22.4 | 1.29 | 1.32 (29 slots) | 0.60 | 0.60 (29 slots) |
+| Gossipsub (`D`) | 16.4 | 1.21 | none | 0.12 | none |
 
 |  | Runs | Small nodes | Large nodes | Supernodes | All nodes | Aggregates per committee | Small nodes without one when the next slot starts | Packets a small node's uplink drops per slot |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -286,10 +303,10 @@ Change against `A-p`:
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Erasure coding, every aggregator publishes (`B32-p`) | -46% | -42% | -27% | -26% | -17% | -46% | -38% |
 
-The same holds for the request limit of section 5, which cuts the aggregates published even more (1.14 per
+The same check for the request limit of section 5, which cuts the aggregates published even more (1.14 per
 committee with 64 requests per peer). With suppression off, 64 requests per peer take 70% off the time of a small
-node and 66% off that of a supernode, against 72% and 66% with suppression. Erasure coding with four requests per
-peer takes 73% and 69% off.
+node and 66% off that of a supernode, where it was 72% and 66% with suppression. Erasure coding with four requests
+per peer takes 73% and 69% off.
 
 |  | Runs | Small nodes | Large nodes | Supernodes | All nodes | Aggregates per committee | Packets a small node's uplink drops per slot | Request timeouts of a small node per slot |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -309,14 +326,24 @@ Change against `A-p`:
 
 The EIP lets a node ask a peer for one chunk of an aggregate at a time, so that a peer need not serve more
 (`MAX_REQUESTS_PER_PEER` = 1), and the commit that adds the cap keeps that rule. [REPORT.md](REPORT.md) found it to
-be what holds a pull back when a node has four peers. It still is with 19.
+be what holds a pull back when a node has four peers. With 19 it still weighs more than anything else measured
+here.
+
+**What the flag does in this engine.** The limit counts the chunks of one aggregate a node has outstanding at one
+peer. A node orders its missing chunks, rarest first, shuffles the peers that announced any of them, and gives
+each chunk to the first peer of that list that announced it and has room (`beacon-chain/p2p/woof/dissemination.go:157`
+and `:234`). All the chunks asked of a peer go in one message. With a limit of 64 the first peer that holds
+everything gets asked for everything, and right after a publication that can be the publisher. The serving side
+sends whatever is requested and does not check the limit (`beacon-chain/p2p/woof/dissemination.go:88`), so the part
+of the EIP that lets a peer ignore requests beyond it was not exercised: every node ran the same value.
 
 With 64 requests per peer a small node needs 0.81 s, not 2.85 s, and a supernode 0.32 s, not 0.93 s. The queue of
-a small node drops 33 packets per slot, not 2,409, and nothing was capped: the storm of small packets is itself
-made by pulling one chunk per peer and round trip. That takes a request per chunk, and it gives a node a new
-`have` to announce after almost every chunk. A small node that may ask for 64 chunks at once sends 68% fewer
-announcements. The gain grows with the limit, step by step: 21%, 39% and 57% less time for a small node at two,
-four and eight requests per peer.
+a small node drops 33 packets per slot, not 2,409, and nothing was capped. A reading that fits: pulling one chunk
+per peer and round trip takes a request per chunk and gives a node a new `have` to announce after almost every
+chunk, and a small node with a limit of 64 sends 106 requests per slot, not 2,558, and 68% fewer announcements.
+The runs do not separate that from the other things the flag changes: who serves, and how many aggregates are
+published. The gain grows with the limit, step by step: 21%, 39% and 57% less time for a small node at two, four
+and eight requests per peer.
 
 |  | Runs | Small nodes | Large nodes | Supernodes | All nodes | Packets a small node's uplink drops per slot | Request timeouts of a small node per slot | MB sent on the topic per aggregate |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -338,10 +365,10 @@ four and eight requests per peer.
 
 Change against `A`.
 
-**Erasure coding needs a small limit only.** With four requests per peer a coded proof spreads as fast as a plain
-one does with 64: 0.79 s on a small node and 0.29 s on a supernode, against 0.81 s and 0.32 s. At the same limit of
-four, the coding takes 55% off the time of a small node, as it takes 49% off at a limit of one. With 64 requests
-per peer there is little left for it: 11% at the median of a small node, 18% at the 95th percentile.
+**With erasure coding a small limit did as well.** With four requests per peer a coded proof spread as fast as a
+plain one did with 64: 0.79 s on a small node and 0.29 s on a supernode, against 0.81 s and 0.32 s. At the same
+limit of four, the coding takes 55% off the time of a small node, as it takes 49% off at a limit of one. With 64
+requests per peer there is little left for it: 11% at the median of a small node, 18% at the 95th percentile.
 
 Change against `A-w4`, then against `A-w64`:
 
@@ -353,10 +380,11 @@ Change against `A-w4`, then against `A-w64`:
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Erasure coding, both with 64 requests per peer (`B32-w64`) | -11% | -18% | -9% | -5% | -9% | -15% | +12% |
 
-**Spare requests.** A node that codes can ask for more chunks than it needs, and rebuild the proof from the first
-32 that arrive. With two spare requests a supernode needs 0.39 s, not 0.62 s, and the median of all nodes falls
-from 0.82 s to 0.52 s: the 32nd chunk reaches a supernode after 0.39 s, not 0.64 s. A small node gains 12%. The
-price is 3% more bytes on the topic. A plain proof has no such option, since it needs every chunk.
+**Spare requests**, at one request per peer. A node that codes can ask for more chunks than it needs, and rebuild
+the proof from the first 32 that arrive. With two spare requests a supernode needs 0.39 s, not 0.62 s, and the
+median of all nodes falls from 0.82 s to 0.52 s: the 32nd chunk reaches a supernode after 0.39 s, not 0.64 s. A
+small node gains 12%. An aggregate costs 3% more bytes on the topic. Fewer aggregates are published, so a slot
+costs 14% fewer. A plain proof has no such option, since it needs every chunk.
 
 |  | Runs | Small nodes | Large nodes | Supernodes | All nodes | Packets a small node's uplink drops per slot | Request timeouts of a small node per slot | MB sent on the topic per aggregate |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -365,11 +393,13 @@ price is 3% more bytes on the topic. A plain proof has no such option, since it 
 | WAP, erasure coding, cap of 2 (`B32-a2`) | 3 | 1.29 / 1.51 | 0.90 / 1.22 | 0.60 / 1.11 | 0.75 / 1.36 | 331 | 156 | 1.36 |
 | Erasure coding, cap of 2, 2 spare requests (`B32-a2-s2`) | 1 | 1.25 / 1.43 | 0.65 / 0.93 | 0.49 / 0.79 | 0.58 / 1.31 | 329 | 160 | 1.43 |
 
-**The cap depends on the limit.** With one request per peer the cap helped a small node. With 64 it costs: 16%
-more time for a small node, 68% for a large one and 78% for a supernode at two peers per round, and the queue of
-a small node drops more packets, 153 per slot against 33. Once a pull is no longer starved, what a node lacks is
-the knowledge of who holds what, and that is what the cap holds back. With erasure coding on top the cost is
-smaller, and nil for a small node at the median.
+**The cap depends on the limit.** With one request per peer the cap helped a small node. With 64 requests per peer
+and plain chunks, the cap at two peers per round cost: 16% more time for a small node, 68% for a large one and 78%
+for a supernode, and the queue of a small node dropped more packets, 153 per slot against 33. That is one run
+against two, and the capped run also published more aggregates, 1.37 per committee against 1.14. A reading that
+fits: once a pull is no longer starved, what a node lacks is the knowledge of who holds what, and that is what the
+cap holds back. With erasure coding on top the cost was smaller, and nil for a small node at the median. The cap
+as written, six peers per round, was not run with a higher limit.
 
 |  | Runs | Small nodes | Large nodes | Supernodes | All nodes | Packets a small node's uplink drops per slot | Request timeouts of a small node per slot | MB sent on the topic per aggregate |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -387,6 +417,28 @@ Change against `A-w64`, then against `B32-w64`:
 | | Small: median | Small: p95 | Large: median | Supernode: median | All nodes: median | All nodes: p95 | Packets a small node's uplink drops | Announcements a small node sends |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | The cap, 2 peers per round, with erasure coding and 64 requests per peer (`B32-a2-w64`) | -1% | +11% | +41% | +36% | +33% | +15% | +236% | -50% |
+
+**What a large limit asks of the publisher.** A node with a large limit asks the first peer it finds for every
+chunk that peer announced (`beacon-chain/p2p/woof/dissemination.go:234`), and right after a publication that peer
+is often the publisher. The time for the other nodes to hold the first aggregate of a committee, by the class of
+the node that published it, median:
+
+| | Published by a supernode | by a large node | by a small node | Committees: supernode / large / small |
+|---|---:|---:|---:|---:|
+| WAP, plain chunks, every peer told at once (`A`) | 1.00 | 1.09 | 1.50 | 1484 / 46 / 6 |
+| Plain chunks, 4 requests per peer (`A-w4`) | 0.83 | 0.95 | 1.16 | 500 / 9 / 3 |
+| Plain chunks, 8 requests per peer (`A-w8`) | 0.63 | 0.79 | 2.03 | 498 / 13 / 1 |
+| Plain chunks, 64 requests per peer (`A-w64`) | 0.36 | 0.78 | 1.13 | 993 / 26 / 5 |
+| WAP, erasure coding, every peer told at once (`B32`) | 0.82 | 0.73 | 0.87 | 1499 / 30 / 7 |
+| Erasure coding, 4 requests per peer (`B32-w4`) | 0.36 | 0.49 | 0.64 | 993 / 29 / 1 |
+| Erasure coding, 64 requests per peer (`B32-w64`) | 0.34 | 0.50 | 0.74 | 986 / 34 / 4 |
+| Gossipsub (`D`) | 0.17 | 0.43 | 0.97 | 1498 / 34 / 4 |
+
+With 64 requests per peer an aggregate that a supernode published spreads in 0.36 s and one that a large node
+published in 0.78 s: twice as long, where it is a tenth longer with one request per peer. With erasure coding and
+four requests per peer the gap is smaller, 0.36 s and 0.49 s. Small nodes publish too rarely here to say more than
+that their aggregates are the slowest in every arm. This is what the limit of the EIP protects, and the model
+shows it mildly: a publisher has 19 peers to serve here and 70 on a devnet.
 
 The chunks one by one, for a small node and a supernode:
 
@@ -417,9 +469,11 @@ Pushes make a supernode faster than WAP does (0.52 s against 0.93 s) and a small
 2.6% of the committees when the next slot starts.
 
 Erasure coding does more here than on WAP: 63% less time for a small node (1.44 s), 59% for a large node and 54%
-for a supernode (0.24 s), with nothing late. The cap does nothing for a small node on this profile, with or
-without the coding, and costs a supernode 25% with plain chunks. The queue of a small node drops a third of what
-it drops on WAP, 808 packets per slot, so the cap has less to relieve.
+for a supernode (0.24 s), and every aggregate that was published arrived before the next slot (one committee had
+none). The cap does not shorten the time of a small node on this profile, with or without the coding. Its queue
+drops 24% fewer packets, and with plain chunks more of its aggregates miss the next slot, 6.1% against 2.6%, and
+a supernode needs 25% more time. The queue of a small node drops a third of what it drops on WAP, 808 packets per
+slot, so the cap has less to relieve.
 
 |  | Runs | Small nodes | Large nodes | Supernodes | All nodes | Small nodes without one when the next slot starts | Packets a small node's uplink drops per slot | MB sent on the topic per aggregate |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -439,12 +493,12 @@ Change against `C`:
 ### 7. Gossipsub
 
 Gossipsub sends the whole proof to the peers of its mesh. A supernode holds an aggregate after 0.12 s, eight times
-sooner than with WOOF. The price is bytes: 7.74 MB on the topic per aggregate, 143 copies of a proof where 19
-nodes need one each, against 1.84 MB for `A`. A supernode can pay it. A small node cannot: its uplink is 87% used
-over the whole slot, its median is 1.21 s and its 95th percentile 4.82 s, 6.7% of its aggregates are not there
-when the next slot starts, and a block reaches it 1.5 s into the slot, against 0.6 s under WOOF. Fewer aggregates
-are published, 1.02 per committee, because the second aggregator of a committee nearly always holds the first
-aggregate in time.
+sooner than with WOOF. The price is bytes: 7.74 MB on the topic per aggregate, 136 copies of each aggregate where
+19 nodes need one each, against 1.84 MB for `A`. A supernode can pay it. A small node cannot. Its median, 1.21 s,
+is better than under WOOF as specified, but its uplink is 87% used on average over the slot, its 95th percentile
+is 4.82 s, 6.7% of its aggregates are not there when the next slot starts, and it finishes applying a block 1.4 s
+into the slot, against 0.6 s under WOOF. Fewer aggregates are published, 1.02 per committee, because the second
+aggregator of a committee nearly always holds the first aggregate in time.
 
 WOOF does not need to lose that race by much. With erasure coding and four requests per peer it is 0.17 s behind
 gossipsub on a supernode (0.29 s against 0.12 s) and far ahead on a small node, 0.79 s against 1.21 s at the
@@ -460,14 +514,16 @@ median and 1.05 s against 4.82 s at the 95th percentile, for a fifth of the byte
 
 ### 8. Another scale: 14 nodes
 
-The same arms on 14 nodes: 13 peers each, two small and two large nodes, every load times 13 / 70 (proofs of
-37,120 bytes, queues of 186 packets), and the cap at one peer per round. One run each.
+The same arms on 14 nodes: 13 peers each, all linked again, two small and two large nodes, every load times
+13 / 70 (proofs of 37,120 bytes, queues of 186 packets), and the cap at one peer per round. One run each.
 
-The three levers come in the same order. 64 requests per peer take 67% off the time of a small node (72% at 20
+For a small node the three levers come in the same order. 64 requests per peer take 67% off its time (72% at 20
 nodes), erasure coding 48% (49%), the cap 6% (15%). What erasure coding gives a small node does not move with the
-scale. The cap moves the way its purpose suggests: it gives a small node less with 13 peers than with 19, and it
-costs a supernode more, 21% against 11%. Two scales this close are no trend to 70 peers. They say that none of the
-conclusions is an accident of 20 nodes.
+scale. The cap gives a small node less with 13 peers than with 19, and it costs a supernode more, 21% against 11%.
+
+Not everything holds. On top of erasure coding the cap costs a supernode nothing at 20 nodes and 38% at 14 (0.43 s
+to 0.59 s). And the two scales are close, both fully linked: they are no trend to 70 peers, and they do not test
+what full connectivity does to the request limit.
 
 |  | Runs | Small nodes | Large nodes | Supernodes | All nodes | Small nodes without one when the next slot starts | Packets a small node's uplink drops per slot |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -501,20 +557,22 @@ The same changes at 20 nodes:
 
 ### 9. What the shaper itself does
 
-Two variants of the shaper, on `A` and `B32`, one run each, tell how much of the problem is the shaper's own
+Two changes to the shaper, on `A` and `B32`, one run each, tell how much of the problem is the shaper's own
 making. Not much.
 
 **Without the jitter.** The shaper of the devnets delays each packet of a small or large node by a random time,
 which reorders packets, and QUIC resends packets it takes for lost. Without it a small node needs 12% less time
-with plain chunks (2.51 s against 2.85 s) and 10% less with coded ones, and its queue drops a third fewer packets.
+with plain chunks (2.51 s against 2.85 s) and 10% less with coded ones. Its queue drops a third fewer packets with
+plain chunks and a quarter fewer with coded ones.
 
 **With a queue ten times as long.** The queue of a small node drops 84% fewer packets with plain chunks and none
 with coded ones, and the node is no faster with plain chunks: 3.06 s against 2.85 s. Packets that were dropped now
-wait, the backlog takes up to 0.7 s to drain, and more requests time out, 1,432 per slot against 1,296. The
-congestion is in what a small node has to send in those two seconds, not in the length of the queue.
+wait: the backlog of the queue would take 0.7 s to drain at the 95th percentile of its samples and over a second
+at worst, and more requests time out, 1,432 per slot against 1,296. The congestion is in what a small node has to
+send in those two seconds, not in the length of the queue.
 
-Erasure coding takes 48% and 56% off the time of a small node in the two variants. Its gain does not rest on the
-shaper.
+Erasure coding takes 48% and 56% off the time of a small node under the two changes. Its gain survives both. No
+run was made without the shaper.
 
 Without the jitter, which reorders packets:
 
@@ -532,72 +590,89 @@ With a queue ten times as long, 2,714 packets:
 
 ## How far this carries
 
-These are numbers of the model. What should carry to the devnets is what each change does and why. The sizes
-should not be quoted for a devnet.
+These are numbers of the model. What should carry to the devnets is what each change does and, as far as the runs
+show it, why. The sizes should not be quoted for a devnet.
 
-- **19 peers, not 70.** The scale answers that for the load of a link, not for the rest. The publisher pushes its
-  128 chunk copies to its peers: 6.7 per peer here, 1.8 at 70 peers, and here every node is a peer of the
-  publisher. A node can ask 19 peers at once, not 70. Both make the pull of a plain proof slower here than there,
-  so erasure coding has more to gain here.
+- **19 peers, all linked, not 70 among 182 nodes.** The scale answers that for the load of a link, not for the rest. A node
+  can ask 19 peers at once, not 70, which slows the pull of a plain proof. The publisher pushes its 128 chunk
+  copies to 19 peers, 6.7 each, where 70 peers get 1.8 each, and every node here is a peer of the publisher, which
+  speeds it. Which of the two wins is not known, so neither is the direction in which the gain of erasure coding
+  moves.
 - **What does not shrink.** A proof is 64 chunks at any size, so requests, their acknowledgements and the Merkle
   branch of a chunk weigh more here. A coded proof arrives with 32 branches where a plain one needs 64: that saves
   11% of the bytes of a proof here and 3% at 200 kB. A plain chunk fits one packet here and takes three there, and
   the queue of the shaper counts packets. The request timeout grows with the chunk: 514 ms and 527 ms here for
   plain and coded chunks, 550 ms and 600 ms at full size.
-- **The cap, in particular.** Announcements are a third of the packets a small node offers its uplink in the model
-  (3,653 of 11,456 per slot) and would be a larger share with 70 peers. That does not make the measured gain a
-  lower bound: a queue that overflows does not answer in proportion, and the model may sit closer to that edge
-  than a devnet node, or further.
+- **The cap, in particular.** A small node sends 3,653 announcements per slot, and its uplink is offered 11,456
+  packets. The two are counted at different places, the engine and the kernel, so the share is rough: a third.
+  With 70 peers it would be larger. That does not make the measured gain a lower bound: a queue that overflows
+  does not answer in proportion, and the model may sit closer to that edge than a devnet node, or further.
 - **The request limit, in particular.** Every node here is a peer of the publisher, so with 64 requests per peer a
-  node can take a whole proof from the publisher in one round trip. On a devnet two nodes in five are peers of the
-  publisher. The first experiment had four peers per node and several hops, and found the limit to cost as much.
-- **Validators.** Committees of two: an aggregate carries two signatures, and suppression has one later aggregator
-  to act on, not three.
-- **Padded proofs.** Proving, merging and verifying cost nothing here. On a devnet they share the CPU with the
-  network.
+  node can take a whole proof from the publisher in one round trip. How much of the 72% that explains is not
+  measured: both scales are fully linked. On a devnet two nodes in five are peers of the publisher, and the
+  publisher has 70 of them to serve with proofs of full size: 14 MB at once, which takes a supernode 0.1 s and a
+  small node 7 s. Here it is 1 MB, 2 s for a small node. What a large limit costs the aggregates that small and
+  large nodes publish is therefore understated here (section 5). One piece of evidence from outside this model:
+  the first experiment had ten nodes with four peers each and up to three hops, and there lifting the limit took
+  the median from 2.93 s to 0.69 s.
+- **Validators.** Committees of one or two: an aggregate carries one or two signatures, and suppression has one
+  later aggregator to act on, not three.
+- **Padded proofs.** The model leaves out what leanVM costs: proving, merging and verifying a proof. On a devnet
+  they share the CPU with the network.
 - **One client, one machine.** Prysm only. The execution clients and what else shares an uplink on a devnet host
   are not shaped here. The round trips between regions are public figures.
-- **Statistics.** Three runs of 32 slots for the two by two and gossipsub, one or two for the rest. The runs of a
-  WOOF arm are 1% to 2% apart for small nodes, so a difference of 10% is solid and one of 4% is not. Gossipsub
-  varies more: 1.48, 1.07 and 1.08 s. The pairs of a slot share its burst: they are not independent samples.
+- **Statistics.** Three runs of 32 slots for the two by two and gossipsub, one or two for the rest. The runs of an
+  arm are 1% to 6% apart for small nodes, gossipsub aside (1.48, 1.07 and 1.08 s). A difference of a few percent
+  between two arms is within that. The pairs of a slot share its burst: they are not independent samples.
 
 ## What to do
 
-1. **Take the cap on the announce and pull branch.** It is small, it does what it claims, and nothing here speaks
-   against it while a node may ask a peer for one chunk at a time. Expect the uplinks of small nodes to drop far
-   fewer packets. Expect the times to move by a few percent, down for small nodes and up for supernodes. For the
-   push branch this model gives no reason.
+1. **Take the cap on the announce and pull branch, knowing its price.** It is small and does what it claims: the
+   uplinks of small nodes drop far fewer packets. In this model it costs supernodes, and the median over all
+   nodes, 3% to 11%. For the push branch the model gives no reason: no time gained for a small node, a quarter
+   lost for a supernode.
 2. **Reopen `MAX_REQUESTS_PER_PEER`.** The commit closes that question, and in both experiments it is the lever
-   with the largest effect. Eight requests per peer already take 57% off the time of a small node and three
-   quarters off what its uplink drops. No message changes, but every client has to serve as many.
-3. **Put erasure coding on the list for devnet-5**, with two to four requests per peer and one or two spare
-   requests. It changes the root an aggregator signs, so every client needs it. It is what lets the limit stay
-   small, and a small limit is what the EIP wants: a bound on what a peer has to serve.
-4. **Decide the cap and the limit together.** If the limit goes up, measure the cap again: it then costs more than
-   it gives.
+   with the largest effect. Eight requests per peer already took 57% off the time of a small node and three
+   quarters off what its uplink drops. The runs do not say which value is right. What a reopened question has to
+   cover: what the serving side accepts, clients with different values, how requests spread over peers, and what a
+   publisher with a slow uplink can bear. A small value is the safe direction: a large one lets every peer ask the
+   publisher for the whole proof.
+3. **Test erasure coding on a devnet.** It changes the root an aggregator signs, so every client needs it. Measured
+   here with it: one, four and 64 requests per peer, and two spare requests at one request per peer. Still to
+   measure: two requests per peer, one spare request, and spare requests with a higher limit.
+4. **Judge the cap and the limit together.** In the one case measured, plain chunks with 64 requests per peer and
+   two peers per round, the cap cost more than it gave.
 5. **Ask for one sentence in the EIP**: whether a `have` sent with a request counts against `ANNOUNCE_PEERS`.
 6. **Measure on a devnet** what "To confirm on a devnet" lists, before quoting any size from this report.
 
-## Independent review
+## Independent reviews
 
-Codex (gpt-6-astra) reviewed the method and the first results on 2026-12-12, read-only, in a copy of the branch:
-prompt, answer and materials are in `../ec-experiment-out/review-2026-12-12/`.
+Codex (gpt-6-astra) reviewed this work twice on 2026-12-12, read-only, in a copy of the branch. Prompts, answers
+and materials are in `../ec-experiment-out/review-2026-12-12/`.
 
-It recomputed the medians of the small nodes for `A`, `A-a2` and `B32` from the raw telemetry of two runs with its
-own parser and found the same values, and the same 73% for the drops. It found the three stages of the shaper
-valid, the queue of 1,000 packets right for the tiers of the devnets, and the rotation of the cap faithful to the
-commit of the EIP.
+**The method and the first results.** It recomputed the medians of the small nodes for `A`, `A-a2` and `B32` from
+the raw telemetry of two runs with its own parser and found the same values, and the same 73% for the drops. It
+found the three stages of the shaper valid, the queue of 1,000 packets right for the tiers of the devnets, and the
+rotation of the cap faithful to the commit of the EIP. It found two faults of the analysis, both fixed: runs that
+had not finished were taken in, and the gossipsub traffic was not read because of an image tag. Neither touched a
+time or a drop count. The second is what makes the bytes of gossipsub available. It challenged three readings:
+the size of the erasure coding gain does not carry to 70 peers, the gain of the cap is not shown to be a lower
+bound, and part of the erasure coding gain could be the lower number of aggregates. The first two are in "How far
+this carries", the third became section 4. It also showed that "one round trip at a time" was not the right
+account of the tail of section 3: the last chunks are held by nearly every node while a node waits for them.
 
-It found two faults of the analysis, both fixed: runs that had not finished were taken in, and the gossipsub
-traffic was not read because of an image tag. Neither touched a number above.
+**The report.** It parsed the telemetry of 54 runs again and found the tables right, with the medians of `A-w64`,
+`B32-w4` and `B32-s2` and the drops of `A` and `A-w64` recomputed from raw counters. It found ten places where the
+prose said more, or something else, than the data: among them a spread between runs given as 1% to 2% where one
+arm has 6%, "143 copies" where the counter says 136, "nothing late" where one committee had no aggregate, and a
+table of means of medians under a heading of medians. All are corrected. It asked for the causal claims to be
+worded as readings: that the limit makes the storm of small packets, and that three points of the erasure coding
+gain come from suppression. It asked for what the request limit flag does in this engine to stand next to its
+result, with the full connectivity of the model, and for the recommendations to keep to the combinations that
+were run. Sections 4, 5 and 8, the answer and "What to do" were rewritten for it.
 
-It challenged three readings, and all three are taken up above: the size of the erasure coding gain does not carry
-to 70 peers, the gain of the cap is not shown to be a lower bound, and part of the erasure coding gain is the lower
-number of aggregates (section 4). It also showed that "one round trip at a time" was not the right account of the
-tail of section 3: the last chunks are held by nearly every node while a node waits for them.
-
-Two things it asked for cannot be done here: a trace of a small node of a devnet to calibrate the model against,
-and the same comparison with 70 peers and proofs at full size.
+Three things it asked for cannot be done here: a trace of a small node of a devnet to calibrate the model against,
+the same comparison with 70 peers and proofs at full size, and a record of which request brought which chunk.
 
 ## To confirm on a devnet
 
@@ -607,6 +682,9 @@ and the same comparison with 70 peers and proofs at full size.
   `pq.aggregate_processed` events. The model says three times longer on a small node than on a supernode.
 - Peers per node by client, and the size of a proof by committee size: the two numbers the scale rests on.
 - Which clients share the uplink of a host, and what else crosses it.
+- Per request: the peer, the chunk, when it was sent and when it was served or given up. The telemetry of today
+  records when a chunk arrived, which cannot tell a slow peer from a late announcement.
+- The same arms side by side on one devnet: a calibration alone does not choose a parameter.
 - Whether a `have` sent with a request counts against `ANNOUNCE_PEERS`. Here it does not
   (`beacon-chain/p2p/woof/dissemination.go:293`), and the text of the EIP does not say.
 
@@ -628,5 +706,5 @@ uv run --with matplotlib python3 ec-experiment/scripts/analyze_devnet.py "$OUT" 
 | `data/devnet/summary.md` | Every table of the analysis at 20 nodes, by node class |
 | `data/devnet/held.csv`, `nodes.csv`, `committees.csv`, `uplink.csv` | The distributions and the counters behind them |
 | `data/devnet/announce-cap-and-erasure-coding.png` | The figure |
-| `data/devnet-14/`, `data/devnet-nojitter/`, `data/devnet-longqueue/` | The same for the other scale and the two shaper variants |
+| `data/devnet-14/`, `data/devnet-nojitter/`, `data/devnet-longqueue/` | The same for the other scale and the two changes to the shaper |
 | `../ec-experiment-out/` | Raw output of every run: telemetry, counters, queue samples, logs. Not committed |

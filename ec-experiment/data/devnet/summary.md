@@ -4,7 +4,7 @@
 
 ### Every arm
 
-| Arm | Runs | Slots | Aggregates per committee | Duties not served per committee | Committees without an aggregate | Signers of the first aggregate | Proofs received then ignored | Proofs never received | MB on the topic per aggregate | Times a node tells a peer about an aggregate |
+| Arm | Runs | Slots | Aggregates per committee | Duties not served per committee | Committees without an aggregate | Signers of the first aggregate | Proofs received then ignored | Proofs never received | MB on the topic per aggregate | Announcements of an aggregate a node sends a peer, requests not counted |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | D: Gossipsub | 3 | 96 | 1.02 | 0.00 | 0.0% | 1.8 | 2% | 0% | 7.74 | n/a |
 | D-p: Gossipsub, every aggregator publishes | 1 | 32 | 1.83 | 0.00 | 0.0% | 1.8 | 42% | 3% | 4.86 | n/a |

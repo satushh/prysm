@@ -368,7 +368,7 @@ def summarize(metas, coverage, pairs, committees, nodes, profiles, dest):
         "",
         "### Every arm",
         "",
-        "| Arm | Runs | Slots | Aggregates per committee | Duties not served per committee | Committees without an aggregate | Signers of the first aggregate | Proofs received then ignored | Proofs never received | MB on the topic per aggregate | Times a node tells a peer about an aggregate |",
+        "| Arm | Runs | Slots | Aggregates per committee | Duties not served per committee | Committees without an aggregate | Signers of the first aggregate | Proofs received then ignored | Proofs never received | MB on the topic per aggregate | Announcements of an aggregate a node sends a peer, requests not counted |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for a in arms:
@@ -539,6 +539,7 @@ def figure(coverage, committees, metas, dest, cap, plain_arms=("A",)):
     first = num(committees, "first_published_ms_in_slot")
     next_slot = SLOT_S - percentile(first, 50) / 1000.0
 
+    drawn = set()
     fig, axes = plt.subplots(len(profiles), len(classes), figsize=(4.3 * len(classes), 1.5 + 5.6 * len(profiles)), sharex=True, sharey=True, squeeze=False)
     for row_axes, (_, plain, coded) in zip(axes, profiles):
         for ax, c in zip(row_axes, classes):
@@ -554,6 +555,7 @@ def figure(coverage, committees, metas, dest, cap, plain_arms=("A",)):
                 vals, total = values(arm, c)
                 if not total:
                     continue
+                drawn.add(arm)
                 xs = [0.0] + vals + [max(FIGURE_XMAX, vals[-1] if vals else 0.0)]
                 ys = [0.0] + [100.0 * (i + 1) / total for i in range(len(vals))] + [100.0 * len(vals) / total]
                 if solid:
@@ -605,7 +607,8 @@ def figure(coverage, committees, metas, dest, cap, plain_arms=("A",)):
     run_counts = defaultdict(int)
     for (arm, _run) in metas:
         run_counts[arm] += 1
-    runs = sorted(set(run_counts[a] for a in arms))
+    # The runs behind the curves that are drawn.
+    runs = sorted(set(run_counts[a] for a in drawn))
     small, large = len(one.get("small", "").split()), len(one.get("large", "").split())
     fig.text(
         0.012, 0.012,
