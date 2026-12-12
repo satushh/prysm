@@ -152,11 +152,14 @@ ENCLAVE="ec-$arm_lc-$RUN"
 OUT="$OUT_ROOT/$ARM/$RUN"
 mkdir -p "$OUT/metrics" "$OUT/logs"
 # Nothing of an earlier attempt of this run is kept: the collector appends to the telemetry file.
-rm -f "$OUT"/telemetry.jsonl "$OUT"/metrics/* "$OUT"/logs/* "$OUT"/health-*.txt "$OUT"/meta.json "$OUT"/run.log
+rm -f "$OUT"/telemetry.jsonl "$OUT"/metrics/* "$OUT"/logs/* "$OUT"/health-*.txt "$OUT"/meta.json "$OUT"/run.log \
+  "$OUT"/stalls.txt "$OUT"/queue-node*.txt
 
 log() { echo "[$(date -u +%H:%M:%S)] $*" | tee -a "$OUT/run.log"; }
 
+watcher=""
 cleanup() {
+  if [ -n "$watcher" ]; then kill "$watcher" 2>/dev/null || true; fi
   "$HERE/net.sh" "$ENCLAVE" helpers-stop >/dev/null 2>&1 || true
   docker stop "otel-$ENCLAVE" >/dev/null 2>&1 || true
   docker rm "otel-$ENCLAVE" >/dev/null 2>&1 || true
@@ -226,6 +229,20 @@ log "topology and shaping applied"
 GENESIS=$(curl -s "localhost:${http_ports[0]}/eth/v1/beacon/genesis" | jq -r '.data.genesis_time')
 [ -n "$GENESIS" ] && [ "$GENESIS" != null ] || { log "no genesis time"; exit 1; }
 log "genesis at $GENESIS ($(date -u -r "$GENESIS" +%H:%M:%S) UTC)"
+
+# watch_stalls <file>: notes every jump of the clock. A laptop that sleeps, as one on battery does when idle,
+# freezes the Docker VM: what a run measured across a jump is void.
+watch_stalls() {
+  local last now
+  last=$(date +%s)
+  while sleep 1; do
+    now=$(date +%s)
+    if [ $((now - last)) -gt 4 ]; then echo "$(date -u +%H:%M:%S) the clock jumped by $((now - last)) s" >> "$1"; fi
+    last=$now
+  done
+}
+watch_stalls "$OUT/stalls.txt" &
+watcher=$!
 
 # sleep_until_boundary <slot>: sleeps until BOUNDARY_OFFSET seconds into the slot.
 sleep_until_boundary() {
@@ -311,6 +328,12 @@ case " $SCENARIOS " in *" withhold "*)
 esac
 
 # --- collection ---------------------------------------------------------------------------------------------
+kill "$watcher" 2>/dev/null || true
+watcher=""
+if [ -s "$OUT/stalls.txt" ]; then
+  log "the machine stalled during the run, which is void: $(tr '\n' ';' < "$OUT/stalls.txt")"
+  exit 1
+fi
 sleep 8
 dead=$(docker ps -a --filter "network=kt-$ENCLAVE" --filter status=exited --format '{{.Names}}' | grep -E '^(cl|vc|el)-' | sed 's/--.*//' | tr '\n' ' ' || true)
 if [ -n "$dead" ]; then log "containers that stopped during the run: $dead"; fi

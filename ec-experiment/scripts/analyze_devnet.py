@@ -264,6 +264,10 @@ def arm_stats(arm, coverage, pairs, committees, nodes):
     return stats
 
 
+# The profiles: title, arm with plain chunks, arm with erasure coding.
+PROFILES = (("Announce and pull (WAP)", "A", "B32"), ("Pushes, then pulls", "C", "C32"))
+
+
 def arm_title(arm):
     parts = arm.split("-")
     profile = {"A": "WAP", "B32": "WAP + EC", "C": "Pushes", "C32": "Pushes + EC", "D": "Gossipsub"}.get(parts[0], parts[0])
@@ -326,42 +330,173 @@ def summarize(metas, coverage, pairs, committees, nodes, dest):
             )
         lines.append("")
 
-    # The two by two tables: the announce cap and the erasure coding, alone and together.
-    for profile, plain, coded in (("Announce and pull (WAP)", "A", "B32"), ("Pushes, then pulls", "C", "C32")):
-        cap = sorted({a.split("-")[1] for a in arms if a.split("-")[0] in (plain, coded) and len(a.split("-")) == 2 and a.split("-")[1].startswith("a")})
-        if not cap or not all(x in stats for x in (plain, coded, f"{plain}-{cap[0]}", f"{coded}-{cap[0]}")):
-            continue
-        four = [(plain, "Plain chunks, every peer"), (f"{plain}-{cap[0]}", f"Plain chunks, {cap[0][1:]} per round"), (coded, "Erasure coding, every peer"), (f"{coded}-{cap[0]}", f"Erasure coding, {cap[0][1:]} per round")]
-        lines += [f"### {profile}: the announce cap and the erasure coding", ""]
-        for c in ("small", "all"):
-            lines += [
-                f"{CLASS_TITLES[c]}. Change against the first row in brackets.",
-                "",
-                "| | Held, p50 ms | Held, p95 ms | Late | Announcements per slot | Uplink, kB per slot | Uplink used | Uplink wait, worst p95 ms | Uplink packets dropped per slot |",
-                "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
-            ]
-            ref = stats[plain][c]
-            for a, title in four:
-                s = stats[a][c]
+    # The two by two tables: the announce cap and the erasure coding, alone and together, per cap that was run.
+    for profile, plain, coded in PROFILES:
+        caps = sorted({a.split("-")[1] for a in arms if a.split("-")[0] in (plain, coded) and len(a.split("-")) == 2 and a.split("-")[1].startswith("a")},
+                      key=lambda o: int(o[1:]))
+        for cap in caps:
+            four = [(plain, "Plain chunks, every peer"), (f"{plain}-{cap}", f"Plain chunks, {cap[1:]} per round"),
+                    (coded, "Erasure coding, every peer"), (f"{coded}-{cap}", f"Erasure coding, {cap[1:]} per round")]
+            if plain not in stats:
+                continue
+            lines += [f"### {profile}: the announce cap ({cap[1:]} peers per round) and the erasure coding", "",
+                      "Change against the first row of a table in brackets. Runs per row: "
+                      + ", ".join(str(stats[a]["net"]["runs"]) if a in stats else "0" for a, _ in four) + ".", ""]
+            for c in ("small", "large", "super", "all"):
+                lines += [
+                    f"{CLASS_TITLES[c]}.",
+                    "",
+                    "| | Held, p50 ms | Held, p95 ms | Late | Announcements per slot | Uplink, kB per slot | Uplink packets dropped per slot | Request timeouts per slot |",
+                    "|---|---:|---:|---:|---:|---:|---:|---:|",
+                ]
+                ref = stats[plain][c]
+                for a, title in four:
+                    if a not in stats:
+                        lines.append(f"| {title} | not run | | | | | | |")
+                        continue
+                    s = stats[a][c]
 
-                def cell(key, digits=0, s=s, a=a):
-                    v = fmt(s[key], digits)
-                    if a == plain or not ref[key] or ref[key] != ref[key] or s[key] != s[key]:
-                        return v
-                    return f"{v} ({100.0 * (s[key] - ref[key]) / ref[key]:+.0f}%)"
+                    def cell(key, digits=0, s=s, a=a):
+                        v = fmt(s[key], digits)
+                        if a == plain or not ref[key] or ref[key] != ref[key] or s[key] != s[key]:
+                            return v
+                        return f"{v} ({100.0 * (s[key] - ref[key]) / ref[key]:+.0f}%)"
 
-                lines.append(f"| {title} | {cell('held_p50')} | {cell('held_p95')} | {fmt(s['late'], 1)}% | {cell('announce_msgs')} | {cell('wire_kb')} | {fmt(s['uplink_share'], 1)}% | {cell('up_wait_p95')} | {cell('up_dropped', 1)} |")
-            lines.append("")
+                    lines.append(f"| {title} | {cell('held_p50')} | {cell('held_p95')} | {fmt(s['late'], 1)}% | {cell('announce_msgs')} | {cell('wire_kb')} | {cell('up_dropped', 1)} | {cell('timeouts', 1)} |")
+                lines.append("")
+
+    # Every run on its own: how far two runs of an arm are apart.
+    lines += ["### Run by run", "", "Median time to hold a verified aggregate, ms, by node class.", "",
+              "| Arm | Run | Small | Large | Supernode | All |", "|---|---|---:|---:|---:|---:|"]
+    for a in arms:
+        for run in sorted({r["run"] for r in coverage if r["arm"] == a}):
+            rows = [r for r in coverage if r["arm"] == a and r["run"] == run]
+            cells = [fmt(percentile(num([r for r in rows if c == "all" or r["node_class"] == c], "first_verified_ms"), 50)) for c in ("small", "large", "super", "all")]
+            lines.append(f"| {arm_title(a)} | {run} | " + " | ".join(cells) + " |")
+    lines.append("")
 
     with open(os.path.join(dest, "summary.md"), "w") as f:
         f.write("\n".join(lines) + "\n")
     return lines
 
 
+FIGURE_NAME = "announce-cap-and-erasure-coding.png"
+FIGURE_XMAX = 5.0
+
+
+def figure(coverage, committees, metas, dest, cap):
+    """Draws the figure of the devnet model: per profile and node class, the share of (committee, node) pairs where
+    the node holds a verified aggregate of the committee against the time since its first aggregator published, with
+    and without the announce cap, with and without erasure coding, and on gossipsub."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D
+
+    ink, ink2, grid, axis = analyze.INK, analyze.INK_SECONDARY, analyze.GRID, analyze.AXIS
+    colors = analyze.FIGURE_COLORS
+    plt.rcParams.update({"font.family": ["Helvetica Neue", "Arial", "DejaVu Sans"], "font.size": 10, "text.color": ink,
+                         "axes.labelcolor": ink2, "xtick.color": ink2, "ytick.color": ink2})
+
+    arms = {r["arm"] for r in coverage}
+    profiles = [(title, plain, coded) for title, plain, coded in PROFILES if plain in arms or coded in arms]
+    if not profiles:
+        return None
+    classes = ("small", "large", "super")
+
+    def values(arm, c):
+        rows = [r for r in coverage if r["arm"] == arm and r["node_class"] == c]
+        return sorted(v / 1000.0 for v in num(rows, "first_verified_ms")), len(rows)
+
+    first = num(committees, "first_published_ms_in_slot")
+    next_slot = SLOT_S - percentile(first, 50) / 1000.0
+
+    fig, axes = plt.subplots(len(profiles), len(classes), figsize=(4.3 * len(classes), 1.2 + 5.6 * len(profiles)), sharex=True, sharey=True, squeeze=False)
+    for row_axes, (_, plain, coded) in zip(axes, profiles):
+        for ax, c in zip(row_axes, classes):
+            handles = []
+            # (arm, hue, with the cap, label)
+            curves = [(plain, "plain", False, "Plain chunks, every peer"), (f"{plain}-{cap}", "plain", True, f"Plain chunks, {cap[1:]} peers per round"),
+                      (coded, "coded", False, "Erasure coding, every peer"), (f"{coded}-{cap}", "coded", True, f"Erasure coding, {cap[1:]} peers per round"),
+                      ("D", "gossipsub", True, "Gossipsub")]
+            for arm, hue, solid, label in curves:
+                if arm not in arms:
+                    continue
+                vals, total = values(arm, c)
+                if not total:
+                    continue
+                xs = [0.0] + vals + [max(FIGURE_XMAX, vals[-1] if vals else 0.0)]
+                ys = [0.0] + [100.0 * (i + 1) / total for i in range(len(vals))] + [100.0 * len(vals) / total]
+                if solid:
+                    ax.step(xs, ys, where="post", color=colors[hue], linewidth=2, solid_joinstyle="round", solid_capstyle="round", zorder=4)
+                    if vals and len(vals) >= total / 2:
+                        ax.plot([percentile(vals, 50)], [50], marker="o", markersize=7.5, markerfacecolor=colors[hue], markeredgecolor="white", markeredgewidth=2, zorder=5)
+                    handle = Line2D([0], [0], color=colors[hue], linewidth=2, marker="o", markersize=6, markeredgecolor="white", markeredgewidth=1.5)
+                else:
+                    ax.step(xs, ys, where="post", color=colors[hue], linewidth=1.3, linestyle=(0, (4, 2.5)), alpha=0.85, zorder=3)
+                    handle = Line2D([0], [0], color=colors[hue], linewidth=1.3, linestyle=(0, (4, 2.5)))
+                handles.append((handle, f"{label}: {percentile(vals, 50) / 1:.2f} / {percentile(vals, 95):.2f} s"))
+
+            ax.axvline(next_slot, color=axis, linewidth=1, zorder=1)
+            if ax is axes[0][0]:
+                ax.text(next_slot - 0.08, 3, "next slot starts", rotation=90, ha="right", va="bottom", fontsize=8.5, color=ink2)
+            ax.set_title({"small": "Small nodes", "large": "Large nodes", "super": "Supernodes"}[c], loc="left", fontsize=10.5, fontweight="bold", color=ink, pad=8)
+            ax.set_xlim(0, FIGURE_XMAX)
+            ax.set_ylim(0, 102)
+            ax.set_yticks([0, 25, 50, 75, 100])
+            ax.set_yticklabels(["0%", "25%", "50%", "75%", "100%"])
+            ax.set_xticks(range(0, int(FIGURE_XMAX) + 1))
+            ax.grid(True, color=grid, linewidth=1, zorder=0)
+            ax.set_axisbelow(True)
+            for side in ("top", "right"):
+                ax.spines[side].set_visible(False)
+            for side in ("left", "bottom"):
+                ax.spines[side].set_color(axis)
+            ax.tick_params(length=0, labelbottom=True)
+            ax.set_xlabel("Seconds after the first aggregate of the committee is published")
+            legend = ax.legend([h for h, _ in handles], [label for _, label in handles], loc="upper left", bbox_to_anchor=(-0.02, -0.17),
+                               fontsize=8.8, frameon=False, labelcolor=ink, handlelength=1.8, labelspacing=0.5, borderaxespad=0)
+            legend.set_in_layout(False)
+        row_axes[0].set_ylabel("Share of (committee, node) pairs")
+
+    rows = len(profiles)
+    top, bottom = (0.775, 0.345) if rows == 1 else (0.872, 0.2)
+    fig.subplots_adjust(left=0.065, right=0.985, top=top, bottom=bottom, wspace=0.07, hspace=0.8)
+    for row_axes, (title, _, _) in zip(axes, profiles):
+        box = row_axes[0].get_position()
+        fig.text(0.012, box.y1 + (0.068 if rows == 1 else 0.03), title, ha="left", va="bottom", fontsize=11.5, fontweight="bold", color=ink)
+
+    fig.suptitle("Time for a node to hold a verified aggregate of a committee, by node class", x=0.012, y=0.985, ha="left", fontsize=13, fontweight="bold", color=ink)
+    fig.text(0.012, 0.985 - (0.052 if rows == 1 else 0.03),
+             "Share of (committee, node) pairs where the node holds a verified aggregate proof of the committee, against the time since its first aggregator published.\n"
+             "Dashed: every peer is told at once, as today. Solid: the announce cap. Dot: the median. Under each panel: median / 95th percentile.",
+             ha="left", va="top", fontsize=9.5, color=ink2, linespacing=1.5)
+
+    one = next(iter(metas.values()))
+    run_counts = defaultdict(int)
+    for (arm, _run) in metas:
+        run_counts[arm] += 1
+    runs = sorted(set(run_counts[a] for a in arms))
+    small, large = len(one.get("small", "").split()), len(one.get("large", "").split())
+    fig.text(
+        0.012, 0.012,
+        f"{one['nodes']} nodes, each linked to the {one['nodes'] - 1} others: {one['nodes'] - small - large} supernodes, {large} large and {small} small, in the regions and behind the shaper of the PQ devnets.\n"
+        f"{one.get('committees', '')} committees per slot, padded proofs of {int(one.get('proof_bytes', 0)):,} bytes. Rates, queues and proofs are those of the devnets times {one.get('scale', '')}, the peers of a node over 70.\n"
+        f"Runs of {one['windows'][SCENARIO][1] - one['windows'][SCENARIO][0]} slots: {' to '.join(str(r) for r in ([runs[0], runs[-1]] if len(runs) > 1 else runs))} per curve. A committee without an aggregate counts as never held.",
+        ha="left", va="bottom", fontsize=8.5, color=ink2, linespacing=1.5)
+    path = os.path.join(dest, FIGURE_NAME)
+    fig.savefig(path, dpi=170, facecolor="white")
+    plt.close(fig)
+    return path
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("out_root")
     p.add_argument("dest")
+    p.add_argument("--figure", action="store_true", help="also draw the figure")
+    p.add_argument("--cap", default="a2", help="the announce cap the figure draws, as the option of an arm (default a2)")
     args = p.parse_args()
 
     os.makedirs(args.dest, exist_ok=True)
@@ -392,6 +527,8 @@ def main():
     analyze.write_csv(os.path.join(args.dest, "committees.csv"), committees)
     analyze.write_csv(os.path.join(args.dest, "nodes.csv"), nodes)
     print("\n".join(summarize(metas, coverage, pairs, committees, nodes, args.dest)))
+    if args.figure:
+        print(f"figure: {figure(coverage, committees, metas, args.dest, args.cap)}", file=sys.stderr)
 
 
 if __name__ == "__main__":
