@@ -264,6 +264,8 @@ def arm_stats(arm, coverage, pairs, committees, nodes):
     node_count = len({r["node"] for r in nd})
     slot_count = sum(r["slots"] for r in nd) / max(len({r["node"] for r in nd}), 1)  # Slots over the runs.
     published = sum(r["published"] for r in cm)
+    # Aggregates times the nodes that take part in each: the counters of a node cover every aggregate of its window.
+    aggregates = published * node_count
     for c in CLASSES + ("all",):
         cc = [r for r in cov if c == "all" or r["node_class"] == c]
         nn = [r for r in nd if c == "all" or r["node_class"] == c]
@@ -306,8 +308,8 @@ def arm_stats(arm, coverage, pairs, committees, nodes):
         "ignored": 100.0 * sum(1 for r in pr if r["outcome"] == "ignored") / len(pr) if pr else float("nan"),
         "missing": 100.0 * sum(1 for r in pr if r["outcome"] in ("missing", "incomplete")) / len(pr) if pr else float("nan"),
         # Times a node tells a peer about an aggregate: announcements over aggregates, nodes and peers of a node.
-        "announce_rounds": sum(float(r["tx_announce_msgs"]) for r in nd if r.get("tx_announce_msgs", "") != "") / (published * node_count * (node_count - 1)) * runs
-                           if published and node_count > 1 and any(r.get("tx_announce_msgs", "") != "" for r in nd) else float("nan"),
+        "announce_rounds": sum(float(r["tx_announce_msgs"]) for r in nd if r.get("tx_announce_msgs", "") != "") / (aggregates * (node_count - 1))
+                           if aggregates and node_count > 1 and any(r.get("tx_announce_msgs", "") != "" for r in nd) else float("nan"),
         "announce_bytes": (sum(float(r["tx_announce_bytes"]) for r in nd if r.get("tx_announce_bytes", "") != "") / max(sum(float(r["tx_announce_msgs"]) for r in nd if r.get("tx_announce_msgs", "") != ""), 1)),
         "topic_mb_per_aggregate": (sum(float(r["tx_chunk_bytes"]) + float(r["tx_announce_bytes"]) + float(r["tx_request_bytes"]) for r in nd if r.get("tx_chunk_bytes", "") != "")
                                    or sum(float(r["gossip_tx_bytes"]) for r in nd if r.get("gossip_tx_bytes", "") != "")) / published / 1e6 if published else float("nan"),
@@ -492,7 +494,7 @@ FIGURE_NAME = "announce-cap-and-erasure-coding.png"
 FIGURE_XMAX = 5.0
 
 
-def figure(coverage, committees, metas, dest, cap):
+def figure(coverage, committees, metas, dest, cap, plain_arms=("A",)):
     """Draws the figure of the devnet model: per profile and node class, the share of (committee, node) pairs where
     the node holds a verified aggregate of the committee against the time since its first aggregator published, with
     and without the announce cap, with and without erasure coding, and on gossipsub."""
@@ -508,7 +510,7 @@ def figure(coverage, committees, metas, dest, cap):
                          "axes.labelcolor": ink2, "xtick.color": ink2, "ytick.color": ink2})
 
     arms = {r["arm"] for r in coverage}
-    profiles = [(title, plain, coded) for title, plain, coded in PROFILES if plain in arms or coded in arms]
+    profiles = [(title, plain, coded) for title, plain, coded in PROFILES if plain in plain_arms and (plain in arms or coded in arms)]
     if not profiles:
         return None
     classes = ("small", "large", "super")
@@ -606,6 +608,7 @@ def main():
     p.add_argument("--figure", action="store_true", help="also draw the figure")
     p.add_argument("--full", action="store_true", help="also write pairs.csv and coverage.csv, which are large")
     p.add_argument("--cap", default="a2", help="the announce cap the figure draws, as the option of an arm (default a2)")
+    p.add_argument("--profiles", default="A", help="the profiles the figure draws, by their arm with plain chunks: A, C or A,C (default A)")
     args = p.parse_args()
 
     os.makedirs(args.dest, exist_ok=True)
@@ -641,7 +644,7 @@ def main():
     analyze.write_csv(os.path.join(args.dest, "uplink.csv"), profiles)
     print("\n".join(summarize(metas, coverage, pairs, committees, nodes, profiles, args.dest)))
     if args.figure:
-        print(f"figure: {figure(coverage, committees, metas, args.dest, args.cap)}", file=sys.stderr)
+        print(f"figure: {figure(coverage, committees, metas, args.dest, args.cap, tuple(args.profiles.split(',')))}", file=sys.stderr)
 
 
 if __name__ == "__main__":
