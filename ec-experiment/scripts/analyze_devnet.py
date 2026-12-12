@@ -6,16 +6,21 @@
 <out-root>/<arm>/<run>/ is what run.sh writes, with metrics/latency-{start,end}-queues.txt and queue-node<i>.txt.
 
 Written to <dest-dir>:
-  coverage.csv   one row per run, slot, committee and node that did not publish for the committee: when the node first
-                 held a verified aggregate of the committee, after its first publication, and whether that was before
-                 the next slot. Empty if it never did.
-  pairs.csv      one row per published aggregate and other node: whole proof and verified latencies, outcome.
+  held.csv       one row per arm, run and node class: over the (committee, node) pairs where the node did not publish
+                 for the committee, how many, how many never held a verified aggregate of it or held it after the next
+                 slot started, and the percentiles of the time to hold one after its first publication.
   committees.csv one row per run, slot and committee: aggregates published, suppressed and not served, signers.
   nodes.csv      one row per run and node: class, bytes and messages sent by kind, the uplink and the downlink
                  (bytes, share of the rate, queue waits and drops), timeouts, blocks.
   uplink.csv     one row per run, small or large node and second of the slot: bytes and packets its uplink sent,
                  packets its queue dropped.
   summary.md     the tables: every arm by node class, and the effect of the announce cap and of erasure coding.
+With --full, also the rows behind them, which are large:
+  coverage.csv   one row per run, slot, committee and node that did not publish for the committee: when the node first
+                 held a verified aggregate of the committee, after its first publication, and whether that was before
+                 the next slot. Empty if it never did.
+  pairs.csv      one row per published aggregate and other node: whole proof and verified latencies, chunk arrivals,
+                 outcome.
 
 It differs from analyze.py in two ways: a slot has several committees, each with its own aggregates, and the nodes
 are in classes (small, large, supernode) that are reported apart.
@@ -323,6 +328,8 @@ def arm_title(arm):
             options.append(f"announce to {o[1:]} per round")
         elif o.startswith("w"):
             options.append(f"{o[1:]} requests per peer")
+        elif o.startswith("s"):
+            options.append(f"{o[1:]} spare requests")
     return f"{arm}: {profile}" + (", " + ", ".join(options) if options else "")
 
 
@@ -461,6 +468,26 @@ def summarize(metas, coverage, pairs, committees, nodes, profiles, dest):
     return lines
 
 
+HELD_PERCENTILES = (1, 5, 10, 25, 50, 75, 90, 95, 99)
+
+
+def held_rows(coverage):
+    """Returns the distribution of the time to hold a verified aggregate per arm, run and node class."""
+    groups = defaultdict(list)
+    for r in coverage:
+        for c in (r["node_class"], "all"):
+            groups[(r["arm"], r["run"], c)].append(r)
+    rows = []
+    for (arm, run, c), group in sorted(groups.items()):
+        held = num(group, "first_verified_ms")
+        row = dict(arm=arm, run=run, node_class=c, pairs=len(group), never=len(group) - len(held),
+                   late=sum(1 for r in group if not r["before_next_slot"]))
+        for q in HELD_PERCENTILES:
+            row[f"p{q}_ms"] = round(percentile(held, q), 1) if held else ""
+        rows.append(row)
+    return rows
+
+
 FIGURE_NAME = "announce-cap-and-erasure-coding.png"
 FIGURE_XMAX = 5.0
 
@@ -542,11 +569,11 @@ def figure(coverage, committees, metas, dest, cap):
         row_axes[0].set_ylabel("Share of (committee, node) pairs")
 
     rows = len(profiles)
-    top, bottom = (0.775, 0.345) if rows == 1 else (0.872, 0.2)
+    top, bottom = (0.762, 0.345) if rows == 1 else (0.872, 0.2)
     fig.subplots_adjust(left=0.065, right=0.985, top=top, bottom=bottom, wspace=0.07, hspace=0.8)
     for row_axes, (title, _, _) in zip(axes, profiles):
         box = row_axes[0].get_position()
-        fig.text(0.012, box.y1 + (0.068 if rows == 1 else 0.03), title, ha="left", va="bottom", fontsize=11.5, fontweight="bold", color=ink)
+        fig.text(0.012, box.y1 + (0.064 if rows == 1 else 0.03), title, ha="left", va="bottom", fontsize=11.5, fontweight="bold", color=ink)
 
     fig.suptitle("Time for a node to hold a verified aggregate of a committee, by node class", x=0.012, y=0.985, ha="left", fontsize=13, fontweight="bold", color=ink)
     fig.text(0.012, 0.985 - (0.052 if rows == 1 else 0.03),
@@ -577,6 +604,7 @@ def main():
     p.add_argument("out_root")
     p.add_argument("dest")
     p.add_argument("--figure", action="store_true", help="also draw the figure")
+    p.add_argument("--full", action="store_true", help="also write pairs.csv and coverage.csv, which are large")
     p.add_argument("--cap", default="a2", help="the announce cap the figure draws, as the option of an arm (default a2)")
     args = p.parse_args()
 
@@ -604,8 +632,10 @@ def main():
 
     if not nodes:
         sys.exit("no run of the devnet model under " + args.out_root)
-    analyze.write_csv(os.path.join(args.dest, "pairs.csv"), pairs)
-    analyze.write_csv(os.path.join(args.dest, "coverage.csv"), coverage)
+    if args.full:
+        analyze.write_csv(os.path.join(args.dest, "pairs.csv"), pairs)
+        analyze.write_csv(os.path.join(args.dest, "coverage.csv"), coverage)
+    analyze.write_csv(os.path.join(args.dest, "held.csv"), held_rows(coverage))
     analyze.write_csv(os.path.join(args.dest, "committees.csv"), committees)
     analyze.write_csv(os.path.join(args.dest, "nodes.csv"), nodes)
     analyze.write_csv(os.path.join(args.dest, "uplink.csv"), profiles)

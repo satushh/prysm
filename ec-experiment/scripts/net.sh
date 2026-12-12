@@ -34,6 +34,8 @@
 #   - Between the uplink of the sender and the downlink of the receiver, a pair is half the round trip of their
 #     regions apart: node i is in region i of the ten regions of the devnet, in turn.
 #   - SCALE multiplies the rates, the bursts and the queue lengths: the devnet shrunk in every load, not in time.
+#   - Two switches tell what the shaper itself does to a node: NO_JITTER=1 drops the jitter, and with it the
+#     reordering, and QUEUE_PKTS sets another queue length.
 # A packet from node j to node i crosses three stages: in j an IFB device at the egress of eth0 (the uplink of j)
 # and then the root of eth0 (the path to i), and in i an IFB device at the ingress of eth0 (the downlink of i).
 # The delays are exact while the nodes run. In an idle Docker VM its timers fire late, by up to 10 ms.
@@ -57,6 +59,7 @@ SMALL_NODES=${SMALL_NODES:-}
 LARGE_NODES=${LARGE_NODES:-}
 SCALE=${SCALE:-1}
 QUEUE_PKTS=${QUEUE_PKTS:-1000}
+NO_JITTER=${NO_JITTER:-0}
 
 # The beacon node of index i is the container cl-<i>-..., running or not: a node that died keeps its index.
 containers=()
@@ -179,6 +182,7 @@ leaf_qdisc() {
   lat=$(class_param "$cls" latency)
   jit=$(class_param "$cls" jitter)
   if [ "$lat" = 0 ]; then echo "fq_codel"; return; fi
+  if [ "$NO_JITTER" = 1 ]; then echo "netem limit $(queue_pkts) delay $(( lat * 500 ))us"; return; fi
   echo "netem limit $(queue_pkts) delay $(( lat * 500 ))us $(( jit * 500 ))us"
 }
 

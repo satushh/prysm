@@ -30,6 +30,8 @@
 #   D                     gossipsub
 #   -a<n>                 announce to n peers per round (--woof-announce-peers), for example A-a6
 #   -w<n>                 n chunks requested from a peer at a time, for example B32-a6-w64
+#   -s<n>                 with erasure coding, n chunks requested beyond those a node still needs
+#                         (--woof-ec-request-surplus), for example B32-s2
 #
 # Environment:
 #   PKG          Patched copy of ethereum-package@pq (see README.md). Required.
@@ -78,6 +80,7 @@ if [ "$MODEL" = devnet ]; then
   VALIDATORS=${VALIDATORS:-$validators}
   VALIDATORS_LARGE=${VALIDATORS_LARGE:-$validators_large}
   export QUEUE_PKTS=${QUEUE_PKTS:-1000}
+  export NO_JITTER=${NO_JITTER:-0}
   COMMITTEES=${COMMITTEES:-16}
   # A multiple of 64, so that the 64 chunks of a proof are whole.
   PROOF_BYTES=${PROOF_BYTES:-$(awk -v b="${DEVNET_PROOF_BYTES:-200000}" -v s="$SCALE" 'BEGIN { printf "%d", int(b * s / 64) * 64 }')}
@@ -122,6 +125,7 @@ if [ "$MODEL" = devnet ]; then
     case "$option" in
       a[0-9]*) bn_flags+=(--bn-flag=--woof-announce-peers="${option#a}") ;;
       w[0-9]*) bn_flags+=(--bn-flag=--woof-max-requests-per-peer="${option#w}") ;;
+      s[0-9]*) bn_flags+=(--bn-flag=--woof-ec-request-surplus="${option#s}") ;;
       *) echo "unknown option $option of arm $ARM" >&2; exit 1 ;;
     esac
   done
@@ -305,7 +309,7 @@ cat > "$OUT/meta.json" <<EOF
   "ec_data_chunks": $ec, "genesis_time": $GENESIS, "slot_seconds": $SLOT_SECONDS,
   "offsets": "$OFFSETS", "fast_nodes": "$FAST_NODES", "withhold": "$WITHHOLD", "withhold_from_slot": $WITHHOLD_FROM,
   "model": "$MODEL", "committees": $COMMITTEES, "small": "${SMALL_NODES:-}", "large": "${LARGE_NODES:-}", "relays": "${RELAYS:-}",
-  "scale": ${SCALE:-1}, "queue_pkts": ${QUEUE_PKTS:-0}, "proof_bytes": $PROOF_BYTES, "bn_flags": "${bn_flags[*]+"${bn_flags[*]}"}",
+  "scale": ${SCALE:-1}, "queue_pkts": ${QUEUE_PKTS:-0}, "no_jitter": ${NO_JITTER:-0}, "proof_bytes": $PROOF_BYTES, "bn_flags": "${bn_flags[*]+"${bn_flags[*]}"}",
   "scenarios": "$SCENARIOS",
   "windows": {"latency": [$W1S, $W1E], "loss": [$W2S, $W2E], "withhold": [$W3S, $W3E]}
 }
