@@ -48,10 +48,10 @@ they run, `ethpandaops/brakebear` (`internal/uplink/render.go`, `internal/uplink
 **Nodes.** 20 Prysm nodes, every node peered with every other one, so 19 peers each. WOOF uses all of them and
 gossipsub picks its mesh of 8, as on the devnet. 14 supernodes, 3 large, 3 small. Validators: 65 per supernode, 8
 per large, 1 per small (937 of the 1,000 keys of the Kurtosis key set), which keeps the devnet's shares. A node
-with its geth and validator client takes about 450 MB, so 20 nodes take 10 GB of the 16 GB Docker VM. The VM also
-runs containers that are not part of this work, so its size stays as it is: 30 nodes made it swap, and a run
-that swaps measures the machine. `scripts/run.sh` has layouts for 14, 20 and 26 nodes (13, 19 and 25 peers), in
-the same shares, each at its own scale.
+with its geth and validator client takes 450 MB when it starts and 570 MB at the end of a run, so 20 nodes take
+12.4 GB of the 16 GB Docker VM. The VM also runs containers that are not part of this work, so its size stays as
+it is: 30 nodes made it swap, and a run that swaps measures the machine. `scripts/run.sh` has layouts for 14 and
+20 nodes (13 and 19 peers), and for 26 and 30 nodes, which need a VM of 20 and 24 GB.
 
 **Load.** `x_committee_counts: [16]`. With 937 validators a slot has 29 of them, so a committee has about two
 members and as many aggregators: 25 to 27 aggregates per slot are published. That is the devnet's 8-committee stage
@@ -95,13 +95,13 @@ cross a link. Three things do not shrink:
 - **The Merkle branch.** A plain chunk is 848 bytes here and its branch 192, so the plain arms pay more overhead
   per byte than on the devnet, and more than the coded arms (1,696 bytes a chunk).
 
-All three fade as the number of nodes grows, so the same arms run at 14, 20 and 26 nodes: the trend over the three
-scales says which way, and roughly how far, a number moves on the way to 70 peers. A run at 60 nodes would need a
-32 GB Docker VM.
+All three fade as the number of nodes grows, so the same arms run at 14 and at 20 nodes: the difference between
+the two scales says which way a number moves on the way to 70 peers. Closer to the devnet takes memory: 30 nodes
+need a 24 GB Docker VM, 40 nodes about 28 GB.
 
 **The cap at this scale.** Six peers per round are a twelfth of 70 peers and a third of 19. The arms `-a6` run the
 proposal as written, the arms `-a2` run it at the devnet's ratio: 2 of 19 per round, ten rounds to tell every
-peer, against twelve on the devnet. At 14 nodes that is `-a1`, at 26 nodes `-a2`.
+peer, against twelve on the devnet. At 14 nodes that is `-a1`.
 
 **Shaping.** As Brakebear does it, in three stages per packet (`scripts/net.sh`): the uplink of the sender (HTB at
 its rate over a netem queue with half the added latency and jitter of its class), the path (half the round trip
@@ -163,8 +163,7 @@ coding, and from both.
    and that the cap changes the announcement counts as the rule predicts.
 2. **The six WAP arms and gossipsub**, 20 nodes, three runs each.
 3. **The push arms**: `C`, `C-a2`, `C32`, `C32-a2`, two runs each.
-4. **The other scales**: the two by two on WAP at 14 nodes (`A`, `A-a1`, `B32`, `B32-a1`) and at 26 nodes (`A`,
-   `A-a2`, `B32`, `B32-a2`), two runs each.
+4. **The other scale**: the two by two on WAP at 14 nodes (`A`, `A-a1`, `B32`, `B32-a1`), two runs each.
 5. **Request limit lifted** on the WAP arms.
 6. **Report**: its own file, with the two by two tables, the trend over the scales and one figure.
 
@@ -189,7 +188,9 @@ queue is 1,000 packets per direction (both from the source of Brakebear).
   later aggregator to act on, not three.
 - Padded proofs: proving and verifying cost no CPU here, and on the devnet they do.
 - Prysm only. Other clients may implement the cap differently where the EIP says SHOULD.
-- One host: 20 beacon nodes, 20 geth and 20 validator clients share 14 cores, with headroom.
+- One host: 20 beacon nodes, 20 geth and 20 validator clients share 14 cores, with headroom. A laptop: on
+  battery it sleeps when idle, which freezes the VM. `scripts/run.sh` voids a run across such a stall and
+  `scripts/sweep.sh` waits for AC power.
 
 ## Status
 
@@ -199,11 +200,11 @@ queue is 1,000 packets per direction (both from the source of Brakebear).
 - [x] 0.3 Padded proofs (`4c96bcf40b`; `11a15adf25` on `pq-devnet-2-padded`).
 - [x] 0.4 Harness: classes, regions, the shaper of the devnets, scale, load window, queue sampler.
 - [x] 0.5 Analysis per committee and class.
-- [x] 0.6 Capacity: 20 nodes with padded proofs take 250% of CPU and 10 GB. 30 nodes swap.
+- [x] 0.6 Capacity: 20 nodes with padded proofs take 250% to 450% of CPU and 12.4 GB. 30 nodes swap.
 - [x] 1 Smoke runs: the small nodes congest as on the devnets (2,400 packets dropped per slot by the queue of
       their uplink, 2.8 s to hold an aggregate against 0.9 s for a supernode), and the cap cuts the announcements.
 - [ ] 2 WAP arms and gossipsub, 20 nodes.
 - [ ] 3 Push arms.
-- [ ] 4 The other scales.
+- [ ] 4 The other scale.
 - [ ] 5 Request limit.
 - [ ] 6 Report.

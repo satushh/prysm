@@ -105,7 +105,8 @@ it models and why. In short: 20 nodes all linked, 14 supernodes, 3 large and 3 s
 devnets and behind the shaper the devnets use, 16 committees per slot, padded proofs in place of leanVM proofs, and
 every load of a node shrunk by 19 / 70, the ratio of the peers of a node here and there.
 
-A node with its geth and validator client takes about 450 MB of the Docker VM.
+Run the sweeps of this model on AC power. A laptop on battery sleeps when idle, which freezes the Docker VM:
+`scripts/run.sh` voids a run across such a stall, and `scripts/sweep.sh` waits for AC power.
 
 The package needs both patches, and the arms two images: this branch for every WOOF arm, and `pq-devnet-2` with the
 padded proofs for gossipsub.
@@ -141,8 +142,8 @@ RUNS=3 ec-experiment/scripts/sweep.sh A A-a2 B32 B32-a2
 python3 ec-experiment/scripts/analyze_devnet.py "$OUT" ec-experiment/data/devnet
 ```
 
-`N` picks the layout: 14, 20 (the default) or 26 nodes, each at its own `SCALE`, the peers of a node over 70. 30
-nodes need more than a 16 GB Docker VM. `SCALE` multiplies the rates, bursts and queues of the links and, unless
+`N` picks the layout: 14 or 20 nodes (the default), each at its own `SCALE`, the peers of a node over 70. The
+layouts of 26 and 30 nodes need a Docker VM of 20 and 24 GB: a node takes up to 570 MB. `SCALE` multiplies the rates, bursts and queues of the links and, unless
 `PROOF_BYTES` is set, the 200,000 bytes of a proof. `COMMITTEES` (16), `SMALL_NODES`, `LARGE_NODES`, `RELAYS` and
 `QUEUE_PKTS` are in the headers of `scripts/run.sh` and `scripts/net.sh`. The log of a run ends its window with
 the load and the memory of the Docker VM: a window measured while the VM swaps is not to be trusted.

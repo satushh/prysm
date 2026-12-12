@@ -185,6 +185,8 @@ def load_run(run_dir):
                 "header_ns": point_ns(progress.get("header_ready")),
                 "first_ns": first_ns,
                 "chunks": sum(1 for o in offsets if o != NOT_RETAINED) if offsets else "",
+                # When each chunk the node kept arrived, in us after its first one, in order.
+                "offsets_us": sorted(int(o) for o in offsets if o != NOT_RETAINED) if offsets else [],
             }
             received.setdefault((node, key), entry)
             ref = ref_key(a.get("pq.attempt"))

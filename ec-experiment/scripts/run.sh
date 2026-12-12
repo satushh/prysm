@@ -39,12 +39,12 @@
 #   WARMUP WINDOW GAP   Slots before the first window, per window, and between windows (default 8, 30, 2).
 #   SCENARIOS    Default "latency loss withhold".
 #   LOG_LEVEL    Default info.
-#   MODEL        star (default) or devnet. With devnet: N (14, 20, 26 or 30: each has its layout below; 30 does
-#                not fit a 16 GB Docker VM), and to override a layout SMALL_NODES, LARGE_NODES, RELAYS (supernodes
-#                without validators), SCALE, VALIDATORS, VALIDATORS_LARGE and VALIDATORS_SMALL (1). QUEUE_PKTS
-#                (see net.sh), COMMITTEES (default 16), and PROOF_BYTES: the size of the padded proofs that stand
-#                for leanVM proofs, which one machine cannot prove and merge for 16 committees per slot. Default:
-#                DEVNET_PROOF_BYTES (200000) times SCALE. 0 proves with leanVM.
+#   MODEL        star (default) or devnet. With devnet: N (14, 20, 26 or 30: each has its layout below; a node
+#                takes up to 570 MB, so a 16 GB Docker VM holds 20), and to override a layout SMALL_NODES,
+#                LARGE_NODES, RELAYS (supernodes without validators), SCALE, VALIDATORS, VALIDATORS_LARGE and
+#                VALIDATORS_SMALL (1). QUEUE_PKTS (see net.sh), COMMITTEES (default 16), and PROOF_BYTES: the size
+#                of the padded proofs that stand for leanVM proofs, which one machine cannot prove and merge for
+#                16 committees per slot. Default: DEVNET_PROOF_BYTES (200000) times SCALE. 0 proves with leanVM.
 set -euo pipefail
 
 # The script runs from a function, so that bash reads all of it first: editing the file during a run is then harmless.
@@ -243,6 +243,7 @@ watch_stalls() {
 }
 watch_stalls "$OUT/stalls.txt" &
 watcher=$!
+disown "$watcher"   # No word from bash when the watcher is stopped.
 
 # sleep_until_boundary <slot>: sleeps until BOUNDARY_OFFSET seconds into the slot.
 sleep_until_boundary() {

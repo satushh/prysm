@@ -13,6 +13,8 @@ Written to <dest-dir>:
   committees.csv one row per run, slot and committee: aggregates published, suppressed and not served, signers.
   nodes.csv      one row per run and node: class, bytes and messages sent by kind, the uplink and the downlink
                  (bytes, share of the rate, queue waits and drops), timeouts, blocks.
+  uplink.csv     one row per run, small or large node and second of the slot: bytes and packets its uplink sent,
+                 packets its queue dropped.
   summary.md     the tables: every arm by node class, and the effect of the announce cap and of erasure coding.
 
 It differs from analyze.py in two ways: a slot has several committees, each with its own aggregates, and the nodes
@@ -39,6 +41,8 @@ CLASS_TITLES = {"small": "Small", "large": "Large", "super": "Supernode", "all":
 UP_MBIT = {"small": 15, "large": 50, "super": 1000}
 DOWN_MBIT = {"small": 50, "large": 100, "super": 1000}
 SLOT_S = 12.0
+# The chunks of an aggregate whose arrival is reported: the first, a quarter, a half, and the last ones.
+CHUNK_MARKS = (1, 16, 32, 48, 56, 64)
 # A queue that takes longer than this to drain delays what it holds more than the latency a class adds.
 LONG_WAIT_MS = 100.0
 
@@ -92,6 +96,28 @@ def read_samples(path):
     return backlog
 
 
+def read_profile(path, genesis, direction="up"):
+    """Returns, per second of the slot, the bytes and packets a queue sent and the packets it dropped over the
+    samples of a node: {second: [bytes, packets, dropped]}, and the seconds the samples span."""
+    samples = []
+    if os.path.exists(path):
+        with open(path) as f:
+            for line in f:
+                parts = line.split(None, 2)
+                if len(parts) == 3 and parts[1] == direction and parts[0].isdigit():
+                    q = parse_queue(parts[2])
+                    if q:
+                        samples.append((int(parts[0]), q[0], q[1], q[2]))
+    profile = defaultdict(lambda: [0, 0, 0])
+    for a, b in zip(samples, samples[1:]):
+        if b[1] < a[1]:
+            continue  # The counters restarted.
+        second = (b[0] - genesis) % int(SLOT_S)
+        for i in range(3):
+            profile[second][i] += b[i + 1] - a[i + 1]
+    return profile, (samples[-1][0] - samples[0][0]) if len(samples) > 1 else 0
+
+
 def run_rows(arm, run, run_dir):
     meta, publications, received, incomplete, duties = analyze.load_run(run_dir)
     nodes = list(range(1, meta["nodes"] + 1))
@@ -124,10 +150,17 @@ def run_rows(arm, run, run_dir):
                 r = received.get((node, p["key"]))
                 proc = r.get("processed") if r else None
                 row = dict(base, slot=slot, committee=committee, origin=p["node"], origin_class=cls[p["node"]], node=node, node_class=cls[node],
-                           signers=p["signers"], proof_bytes=p["proof_bytes"], rebuilt_ms="", verified_ms="", outcome="missing", reason="")
+                           first=int(p is pubs[0]), signers=p["signers"], proof_bytes=p["proof_bytes"], rebuilt_ms="", verified_ms="", outcome="missing", reason="")
+                for mark in CHUNK_MARKS:
+                    row[f"chunk{mark}_ms"] = ""
                 if r is not None:
                     row["rebuilt_ms"] = analyze.ms(r["received_ns"], p["invoked_ns"])
                     row["outcome"] = "rebuilt"
+                    # When the node held its first, 16th ... chunk of the aggregate, after the aggregator published.
+                    if r.get("first_ns"):
+                        for mark in CHUNK_MARKS:
+                            if len(r["offsets_us"]) >= mark:
+                                row[f"chunk{mark}_ms"] = round((r["first_ns"] + r["offsets_us"][mark - 1] * 1000 - p["invoked_ns"]) / 1e6, 3)
                     if proc is not None:
                         done_ns = proc["finished_ns"] or proc["closed_ns"]
                         row["outcome"], row["reason"] = proc["outcome"], proc["reason"]
@@ -195,7 +228,20 @@ def run_rows(arm, run, run_dir):
         row["block_applied_p90_s"] = round(percentile(blocks[node], 90), 3) if blocks[node] else ""
         node_rows.append(row)
 
-    return meta, pair_rows, coverage_rows, committee_rows, node_rows
+    # The uplink of the small and large nodes, second by second of the slot.
+    profile_rows = []
+    for node in nodes:
+        if cls[node] == "super":
+            continue
+        profile, span = read_profile(os.path.join(run_dir, f"queue-node{node}.txt"), meta["genesis_time"])
+        if not span:
+            continue
+        for second in range(int(SLOT_S)):
+            b, pk, dr = profile[second]
+            profile_rows.append(dict(base, node=node, node_class=cls[node], second=second, slots=round(span / SLOT_S, 2),
+                                     up_bytes=b, up_packets=pk, up_dropped=dr))
+
+    return meta, pair_rows, coverage_rows, committee_rows, node_rows, profile_rows
 
 
 def num(rows, field):
@@ -285,7 +331,7 @@ def arm_order(arm):
     return (["D", "A", "B32", "C", "C32"].index(parts[0]) if parts[0] in ("D", "A", "B32", "C", "C32") else 9, len(parts), arm)
 
 
-def summarize(metas, coverage, pairs, committees, nodes, dest):
+def summarize(metas, coverage, pairs, committees, nodes, profiles, dest):
     arms = sorted({r["arm"] for r in nodes}, key=arm_order)
     stats = {a: arm_stats(a, coverage, pairs, committees, nodes) for a in arms}
     lines = []
@@ -329,6 +375,41 @@ def summarize(metas, coverage, pairs, committees, nodes, dest):
                 f"{fmt(s['up_dropped'], 1)} | {fmt(s['wire_rx_kb'])} | {fmt(s['downlink_share'], 1)}% | {fmt(s['down_wait_p95'])} ms | {fmt(s['down_dropped'], 1)} | {fmt(s['timeouts'], 1)} | {fmt(s['block_p50'], 2)} |"
             )
         lines.append("")
+
+    # The uplink of a small node through the slot.
+    if profiles:
+        lines += ["### The uplink of a small node, second by second", "",
+                  "Packets a small node offers its uplink in each second of the slot, per slot, and in brackets the share the queue",
+                  "drops. Aggregates are due 7.2 s into the slot, blocks at its start.", "",
+                  "| Arm | " + " | ".join(f"{sec} s" for sec in range(int(SLOT_S))) + " |", "|---|" + "---:|" * int(SLOT_S)]
+        for a in arms:
+            rows = [r for r in profiles if r["arm"] == a and r["node_class"] == "small"]
+            if not rows:
+                continue
+            node_slots = sum(r["slots"] for r in rows if r["second"] == 0)
+            cells = []
+            for sec in range(int(SLOT_S)):
+                sent = sum(r["up_packets"] for r in rows if r["second"] == sec)
+                dropped = sum(r["up_dropped"] for r in rows if r["second"] == sec)
+                offered = sent + dropped
+                cells.append(f"{fmt(offered / node_slots)} ({100.0 * dropped / offered:.0f}%)" if offered and node_slots else "")
+            lines.append(f"| {arm_title(a)} | " + " | ".join(cells) + " |")
+        lines.append("")
+
+    # The chunks of the first aggregate of a committee, as they arrive.
+    lines += ["### Chunk by chunk", "",
+              "When a node holds its first, 16th, 32nd ... chunk of the first aggregate of a committee: median, in ms after the",
+              "aggregator published. A plain proof needs all 64 chunks, a coded one any 32, and a node stops asking then.", "",
+              "| Arm | Class | " + " | ".join(f"Chunk {m}" for m in CHUNK_MARKS) + " | Proof rebuilt |",
+              "|---|---|" + "---:|" * (len(CHUNK_MARKS) + 1)]
+    for a in arms:
+        for c in CLASSES:
+            rows = [r for r in pairs if r["arm"] == a and r["node_class"] == c and r.get("first") == 1]
+            if not num(rows, "chunk1_ms"):
+                continue
+            cells = [fmt(percentile(num(rows, f"chunk{m}_ms"), 50)) if num(rows, f"chunk{m}_ms") else "" for m in CHUNK_MARKS]
+            lines.append(f"| {arm_title(a)} | {CLASS_TITLES[c]} | " + " | ".join(cells) + f" | {fmt(percentile(num(rows, 'rebuilt_ms'), 50))} |")
+    lines.append("")
 
     # The two by two tables: the announce cap and the erasure coding, alone and together, per cap that was run.
     for profile, plain, coded in PROFILES:
@@ -500,7 +581,7 @@ def main():
     args = p.parse_args()
 
     os.makedirs(args.dest, exist_ok=True)
-    metas, pairs, coverage, committees, nodes = {}, [], [], [], []
+    metas, pairs, coverage, committees, nodes, profiles = {}, [], [], [], [], []
     for arm in sorted(os.listdir(args.out_root)):
         arm_dir = os.path.join(args.out_root, arm)
         if not os.path.isdir(arm_dir):
@@ -512,12 +593,13 @@ def main():
             with open(os.path.join(run_dir, "meta.json")) as f:
                 if json.load(f).get("model") != "devnet":
                     continue
-            meta, pr, cov, cm, nd = run_rows(arm, run, run_dir)
+            meta, pr, cov, cm, nd, pf = run_rows(arm, run, run_dir)
             metas[(arm, run)] = meta
             pairs += pr
             coverage += cov
             committees += cm
             nodes += nd
+            profiles += pf
             print(f"{arm}/{run}: {len(cm)} committees, {len(pr)} aggregate-node pairs", file=sys.stderr)
 
     if not nodes:
@@ -526,7 +608,8 @@ def main():
     analyze.write_csv(os.path.join(args.dest, "coverage.csv"), coverage)
     analyze.write_csv(os.path.join(args.dest, "committees.csv"), committees)
     analyze.write_csv(os.path.join(args.dest, "nodes.csv"), nodes)
-    print("\n".join(summarize(metas, coverage, pairs, committees, nodes, args.dest)))
+    analyze.write_csv(os.path.join(args.dest, "uplink.csv"), profiles)
+    print("\n".join(summarize(metas, coverage, pairs, committees, nodes, profiles, args.dest)))
     if args.figure:
         print(f"figure: {figure(coverage, committees, metas, args.dest, args.cap)}", file=sys.stderr)
 
