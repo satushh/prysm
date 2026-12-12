@@ -81,23 +81,24 @@ its peers. So the model is the devnet shrunk by s = 19 / 70 = 0.27 in every load
 | Latency, jitter, timers of WOOF, slot | As they are | As they are |
 | Aggregates per slot | 16 to 64 at the last two stages | 25 to 27 |
 
-Announcements, chunks and blocks then weigh on a link what they weigh on the devnet, and a proof takes as long to
-cross a link. Three things do not shrink:
+Announcements and chunks then weigh on a link what they weigh on the devnet, and a proof takes as long to cross a
+link. The scale is a similarity of the loads of a link, not of the protocol. What it leaves out:
 
-- **Requests and acknowledgements.** A proof is 64 chunks at any size, so a node sends 64 requests per aggregate
-  and acknowledges 64 chunk packets, where a devnet node at this scale would send 17. The queue of the shaper
-  counts packets, so this matters: of the packets a small node offers its uplink, a third are announcements here
-  (measured), against more than half at 70 peers (computed). The model therefore understates what the cap takes
-  off an uplink.
-- **Parallel pulls.** With 70 peers and one request per peer, a node can ask for all 64 chunks at once. With 19
-  it needs four round trips for 64 chunks and two for the 32 of a coded proof. The model therefore overstates
-  what erasure coding gains.
-- **The Merkle branch.** A plain chunk is 848 bytes here and its branch 192, so the plain arms pay more overhead
-  per byte than on the devnet, and more than the coded arms (1,696 bytes a chunk).
+- **Requests and acknowledgements.** A proof is 64 chunks at any size, so requests and the acknowledgements of
+  chunk packets weigh more here. The queue of the shaper counts packets: of the packets a small node offers its
+  uplink, a third are announcements here. With 70 peers they would be a larger share. That does not make the gain
+  of the cap a lower bound: a queue that overflows does not answer in proportion.
+- **Peers to pull from, and the seeding.** A node asks 19 peers at once here, 70 there. The publisher pushes its
+  128 chunk copies to 19 peers, 6.7 each, where 70 peers get 1.8 each, and every node here is a peer of the
+  publisher. A plain proof is pulled more slowly here, so erasure coding has more to gain.
+- **The Merkle branch and the packets.** A plain chunk is 848 bytes here and its branch 192: 32 branches less are
+  11% of a proof here and 3% at 200 kB. A plain chunk fits one packet here and takes three there.
+- **The request timeout**, which grows with the chunk: 514 and 527 ms here for plain and coded chunks, 550 and
+  600 ms at full size.
 
-All three fade as the number of nodes grows, so the same arms run at 14 and at 20 nodes: the difference between
-the two scales says which way a number moves on the way to 70 peers. Closer to the devnet takes memory: 30 nodes
-need a 24 GB Docker VM, 40 nodes about 28 GB.
+The same arms also run at 14 nodes. Two scales that close do not give a trend to 70 peers: they say whether a
+conclusion is stable when the scale moves. Closer to the devnet takes memory: 30 nodes need a 24 GB Docker VM, 40
+nodes about 28 GB.
 
 **The cap at this scale.** Six peers per round are a twelfth of 70 peers and a third of 19. The arms `-a6` run the
 proposal as written, the arms `-a2` run it at the devnet's ratio: 2 of 19 per round, ten rounds to tell every
@@ -150,8 +151,8 @@ coding, and from both.
 0. **Build it.**
    1. Announce cap in the engine behind `--woof-announce-peers`, to the letter of the EIP: rounds
       `ANNOUNCE_INTERVAL` apart, at most six peers not yet told per round, peers in turn from a random start per
-      aggregate, omitted peers not counted (`beacon-chain/p2p/woof/dissemination.go`,
-      `beacon-chain/p2p/woof/announce_test.go`). With the flag at 0 the engine behaves as today.
+      aggregate, omitted peers not counted (`beacon-chain/p2p/woof/dissemination.go:104`,
+      `beacon-chain/p2p/woof/announce_test.go:50`). With the flag at 0 the engine behaves as today.
    2. Profile flags (`--woof-push-phase`, `--woof-request-delay`), so one image serves both profiles.
    3. Padded proofs, on this branch and on a copy of `pq-devnet-2` for the gossipsub arm (worktree
       `../prysm-pq-devnet-2-padded`).
@@ -162,10 +163,15 @@ coding, and from both.
 1. **Smoke runs** of `A`, `A-a6` and `A-a2`, ten slots each. Check that the small nodes congest without the cap,
    and that the cap changes the announcement counts as the rule predicts.
 2. **The six WAP arms and gossipsub**, 20 nodes, three runs each.
-3. **The push arms**: `C`, `C-a2`, `C32`, `C32-a2`, two runs each.
-4. **The other scale**: the two by two on WAP at 14 nodes (`A`, `A-a1`, `B32`, `B32-a1`), two runs each.
-5. **Request limit lifted** on the WAP arms.
-6. **Report**: its own file, with the two by two tables, the trend over the scales and one figure.
+3. **Request limit lifted** (`-w64`) on the WAP arms, and two spare requests with erasure coding (`-s2`).
+4. **The same number of aggregates on every arm** (`-p`): an independent review found that the faster arms
+   publish fewer aggregates, because suppression works more often, and so load the network less.
+5. **How many requests per peer it takes**: 2, 4 and 8.
+6. **The other scale**: the two by two on WAP at 14 nodes (`A`, `A-a1`, `B32`, `B32-a1`), and the request limit.
+7. **The push arms**: `C`, `C-a2`, `C32`, `C32-a2`.
+8. **What the shaper itself does**: without its jitter, and with a queue ten times as long.
+9. **Second runs** of steps 3 and 5 to 7.
+10. **Report**: `REPORT-devnet.md`, with the tables and one figure.
 
 ## To confirm with the devnet
 
@@ -203,8 +209,22 @@ queue is 1,000 packets per direction (both from the source of Brakebear).
 - [x] 0.6 Capacity: 20 nodes with padded proofs take 250% to 450% of CPU and 12.4 GB. 30 nodes swap.
 - [x] 1 Smoke runs: the small nodes congest as on the devnets (2,400 packets dropped per slot by the queue of
       their uplink, 2.8 s to hold an aggregate against 0.9 s for a supernode), and the cap cuts the announcements.
-- [ ] 2 WAP arms and gossipsub, 20 nodes.
-- [ ] 3 Push arms.
-- [ ] 4 The other scale.
-- [ ] 5 Request limit.
-- [ ] 6 Report.
+- [x] 2 WAP arms and gossipsub, 20 nodes: 21 runs. For a small node, erasure coding 49% less time to hold an
+      aggregate, the cap 6% (six peers per round) and 15% (two), both 53% to 55%.
+- [x] Independent review of the method and of these results (Codex, 2026-12-12): medians and drops recomputed,
+      two faults of the analysis fixed, three readings corrected. In `../ec-experiment-out/review-2026-12-12/`.
+- [x] 3 Request limit and spare requests, one run each. With 64 requests per peer a small node needs 72% less
+      time and its uplink drops 99% fewer packets, without the cap. Erasure coding then adds 9%, and the cap
+      costs 19% to 78%.
+- [ ] 4 The same number of aggregates on every arm.
+- [ ] 5 Requests per peer: 2, 4, 8.
+- [ ] 6 The other scale.
+- [ ] 7 Push arms.
+- [ ] 8 The shaper.
+- [ ] 9 Second runs.
+- [ ] 10 Report.
+
+Steps 4 to 9 run one after the other from `followups2.sh` in the scratch folder of the session that wrote this
+plan. If that session is gone: the raw output of every finished run is under `../ec-experiment-out/` (`devnet20`,
+`devnet14`, `devnet20-nojitter`, `devnet20-longqueue`), a run is finished when its `run.log` ends with `done:`, and
+`scripts/analyze_devnet.py` takes only those.
