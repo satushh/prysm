@@ -17,6 +17,10 @@
 | A-w64: WAP, 64 requests per peer | 2 | 64 | 1.14 | 0.00 | 0.0% | 1.8 | 13% | 0% | 1.58 | 2.6 |
 | A-w8: WAP, 8 requests per peer | 1 | 32 | 1.37 | 0.00 | 0.0% | 1.8 | 28% | 0% | 1.65 | 4.2 |
 | A-a2-w64: WAP, announce to 2 per round, 64 requests per peer | 1 | 32 | 1.37 | 0.00 | 0.0% | 1.8 | 28% | 0% | 1.51 | 1.5 |
+| A-a6-w2: WAP, announce to 6 per round, 2 requests per peer | 1 | 32 | 1.59 | 0.00 | 0.0% | 1.8 | 39% | 0% | 1.73 | 4.0 |
+| A-a6-w4: WAP, announce to 6 per round, 4 requests per peer | 1 | 32 | 1.46 | 0.00 | 0.0% | 1.8 | 33% | 0% | 1.68 | 3.4 |
+| A-a6-w64: WAP, announce to 6 per round, 64 requests per peer | 1 | 32 | 1.20 | 0.00 | 0.0% | 1.8 | 17% | 0% | 1.54 | 2.3 |
+| A-a6-w8: WAP, announce to 6 per round, 8 requests per peer | 1 | 32 | 1.39 | 0.00 | 0.0% | 1.8 | 30% | 0% | 1.59 | 2.9 |
 | A-w64-p: WAP, 64 requests per peer, every aggregator publishes | 1 | 32 | 1.83 | 0.00 | 0.0% | 1.8 | 46% | 0% | 1.61 | 2.6 |
 | B32: WAP + EC | 3 | 96 | 1.41 | 0.00 | 0.0% | 1.8 | 31% | 0% | 1.50 | 4.8 |
 | B32-a2: WAP + EC, announce to 2 per round | 3 | 96 | 1.40 | 0.00 | 0.0% | 1.8 | 30% | 0% | 1.36 | 1.7 |
@@ -27,6 +31,7 @@
 | B32-w64: WAP + EC, 64 requests per peer | 2 | 64 | 1.09 | 0.00 | 0.0% | 1.8 | 8% | 0% | 1.36 | 2.2 |
 | B32-a2-s2: WAP + EC, announce to 2 per round, 2 spare requests | 1 | 32 | 1.23 | 0.00 | 0.0% | 1.8 | 20% | 0% | 1.43 | 1.5 |
 | B32-a2-w64: WAP + EC, announce to 2 per round, 64 requests per peer | 1 | 32 | 1.14 | 0.00 | 0.0% | 1.8 | 13% | 0% | 1.31 | 1.3 |
+| B32-a6-w4: WAP + EC, announce to 6 per round, 4 requests per peer | 1 | 32 | 1.14 | 0.00 | 0.0% | 1.8 | 13% | 0% | 1.35 | 2.2 |
 | B32-w4-p: WAP + EC, 4 requests per peer, every aggregator publishes | 1 | 32 | 1.83 | 0.00 | 0.0% | 1.8 | 46% | 0% | 1.39 | 2.8 |
 | C: Pushes | 1 | 32 | 1.27 | 0.00 | 0.0% | 1.8 | 22% | 0% | 3.92 | 8.1 |
 | C-a2: Pushes, announce to 2 per round | 1 | 32 | 1.46 | 0.00 | 0.0% | 1.8 | 33% | 0% | 3.40 | 2.4 |
@@ -55,6 +60,10 @@ It is not the time a packet waits: netem also holds the packets it delays.
 | A-w64: WAP, 64 requests per peer | 808 / 1,287 / 1,758 | 0.0% | 0.0% | 1,183 | 80 / 7 / 72 | 1,896 | 31.0% | 400 ms | 11.7% | 33.4 | 4,293 | 21.1% | 62 ms | 58.3 | 348.5 | 0.57 |
 | A-w8: WAP, 8 requests per peer | 1,221 / 1,758 / 2,022 | 0.0% | 0.0% | 1,842 | 125 / 34 / 244 | 2,256 | 37.0% | 294 ms | 11.9% | 612.4 | 5,063 | 24.9% | 71 ms | 133.1 | 552.3 | 0.62 |
 | A-a2-w64: WAP, announce to 2 per round, 64 requests per peer | 937 / 1,395 / 1,569 | 0.0% | 0.0% | 715 | 49 / 11 / 340 | 2,277 | 37.3% | 289 ms | 14.5% | 152.8 | 4,325 | 21.2% | 72 ms | 9.2 | 257.3 | 0.55 |
+| A-a6-w2: WAP, announce to 6 per round, 2 requests per peer | 2,135 / 2,629 / 2,762 | 0.0% | 0.0% | 2,317 | 158 / 115 / 414 | 2,438 | 39.9% | 198 ms | 13.0% | 1,097.9 | 5,914 | 29.1% | 100 ms | 79.9 | 1,285.1 | 0.63 |
+| A-a6-w4: WAP, announce to 6 per round, 4 requests per peer | 1,588 / 2,163 / 2,382 | 0.0% | 0.0% | 1,764 | 120 / 55 / 358 | 2,388 | 39.1% | 185 ms | 14.5% | 747.0 | 5,262 | 25.9% | 69 ms | 58.2 | 891.4 | 0.56 |
+| A-a6-w64: WAP, announce to 6 per round, 64 requests per peer | 831 / 1,239 / 1,631 | 0.0% | 0.0% | 1,034 | 70 / 8 / 200 | 2,160 | 35.4% | 335 ms | 14.5% | 101.2 | 4,248 | 20.9% | 49 ms | 28.1 | 272.2 | 0.57 |
+| A-a6-w8: WAP, announce to 6 per round, 8 requests per peer | 1,219 / 1,697 / 1,915 | 0.0% | 0.0% | 1,467 | 100 / 28 / 306 | 2,283 | 37.4% | 221 ms | 13.9% | 452.9 | 4,812 | 23.6% | 76 ms | 38.4 | 483.2 | 0.60 |
 | A-w64-p: WAP, 64 requests per peer, every aggregator publishes | 887 / 1,614 / 1,769 | 0.0% | 0.0% | 2,034 | 138 / 15 / 73 | 2,167 | 35.5% | 371 ms | 11.8% | 25.5 | 6,092 | 29.9% | 95 ms | 159.2 | 887.5 | 0.62 |
 | B32: WAP + EC | 1,452 / 1,718 / 1,912 | 0.0% | 0.0% | 2,077 | 141 / 55 / 287 | 2,416 | 39.6% | 235 ms | 13.1% | 1,180.0 | 4,808 | 23.6% | 55 ms | 34.5 | 348.0 | 0.58 |
 | B32-a2: WAP + EC, announce to 2 per round | 1,292 / 1,508 / 1,699 | 0.0% | 0.0% | 925 | 63 / 46 / 332 | 2,375 | 38.9% | 284 ms | 13.8% | 330.9 | 4,090 | 20.1% | 47 ms | 4.0 | 156.2 | 0.52 |
@@ -65,6 +74,7 @@ It is not the time a packet waits: netem also holds the packets it delays.
 | B32-w64: WAP + EC, 64 requests per peer | 720 / 1,054 / 1,355 | 0.0% | 0.0% | 970 | 66 / 5 / 29 | 1,859 | 30.4% | 428 ms | 12.4% | 37.2 | 3,891 | 19.1% | 58 ms | 65.3 | 97.4 | 0.56 |
 | B32-a2-s2: WAP + EC, announce to 2 per round, 2 spare requests | 1,252 / 1,432 / 1,526 | 0.0% | 0.0% | 756 | 51 / 45 / 332 | 2,353 | 38.5% | 206 ms | 13.8% | 329.3 | 4,011 | 19.7% | 41 ms | 2.8 | 160.5 | 0.54 |
 | B32-a2-w64: WAP + EC, announce to 2 per round, 64 requests per peer | 709 / 1,168 / 1,472 | 0.0% | 0.0% | 485 | 33 / 5 / 263 | 2,120 | 34.7% | 320 ms | 16.5% | 125.0 | 3,846 | 18.9% | 62 ms | 10.0 | 59.9 | 0.51 |
+| B32-a6-w4: WAP + EC, announce to 6 per round, 4 requests per peer | 838 / 1,168 / 1,486 | 0.0% | 0.0% | 939 | 64 / 11 / 216 | 2,016 | 33.0% | 313 ms | 12.1% | 198.6 | 3,868 | 19.0% | 43 ms | 42.7 | 80.4 | 0.65 |
 | B32-w4-p: WAP + EC, 4 requests per peer, every aggregator publishes | 825 / 1,368 / 1,512 | 0.0% | 0.0% | 1,946 | 132 / 20 / 102 | 2,086 | 34.2% | 366 ms | 9.3% | 106.8 | 5,275 | 25.9% | 88 ms | 218.4 | 183.9 | 0.58 |
 | C: Pushes | 3,900 / 4,513 / 4,753 | 2.6% | 0.0% | 5,893 | 401 / 93 / 1,407 | 3,833 | 62.8% | 334 ms | 47.0% | 807.8 | 7,827 | 38.5% | 127 ms | 33.5 | 807.5 | 0.60 |
 | C-a2: Pushes, announce to 2 per round | 4,048 / 4,683 / 5,051 | 6.1% | 0.0% | 2,244 | 153 / 107 / 1,592 | 3,625 | 59.4% | 360 ms | 42.3% | 610.7 | 7,387 | 36.3% | 124 ms | 25.9 | 1,023.4 | 0.58 |
@@ -93,6 +103,10 @@ It is not the time a packet waits: netem also holds the packets it delays.
 | A-w64: WAP, 64 requests per peer | 385 / 808 / 1,026 | 0.0% | 0.0% | 885 | 60 / 4 / 326 | 2,588 | 12.7% | 34 ms | 0.7% | 30.6 | 3,873 | 9.5% | 5 ms | 1.6 | 53.2 | 0.35 |
 | A-w8: WAP, 8 requests per peer | 728 / 1,032 / 1,204 | 0.0% | 0.0% | 1,857 | 126 / 23 / 782 | 3,075 | 15.1% | 10 ms | 0.0% | 115.8 | 4,178 | 10.3% | 5 ms | 3.0 | 39.5 | 0.40 |
 | A-a2-w64: WAP, announce to 2 per round, 64 requests per peer | 648 / 1,097 / 1,196 | 0.0% | 0.0% | 644 | 44 / 10 / 949 | 2,888 | 14.2% | 19 ms | 0.1% | 12.0 | 3,931 | 9.7% | 5 ms | 0.0 | 38.2 | 0.36 |
+| A-a6-w2: WAP, announce to 6 per round, 2 requests per peer | 1,012 / 1,352 / 1,495 | 0.0% | 0.0% | 2,174 | 148 / 58 / 1,323 | 3,887 | 19.1% | 31 ms | 0.0% | 144.3 | 4,657 | 11.4% | 5 ms | 0.0 | 85.3 | 0.32 |
+| A-a6-w4: WAP, announce to 6 per round, 4 requests per peer | 908 / 1,225 / 1,414 | 0.0% | 0.0% | 1,668 | 113 / 31 / 1,121 | 3,699 | 18.2% | 41 ms | 0.2% | 129.7 | 4,543 | 11.2% | 5 ms | 0.0 | 76.1 | 0.42 |
+| A-a6-w64: WAP, announce to 6 per round, 64 requests per peer | 474 / 940 / 1,098 | 0.0% | 0.0% | 832 | 57 / 6 / 665 | 2,821 | 13.9% | 33 ms | 0.8% | 31.5 | 3,881 | 9.5% | 5 ms | 0.2 | 50.6 | 0.42 |
+| A-a6-w8: WAP, announce to 6 per round, 8 requests per peer | 773 / 1,081 / 1,201 | 0.0% | 0.0% | 1,340 | 91 / 19 / 956 | 3,165 | 15.6% | 19 ms | 0.0% | 67.7 | 4,195 | 10.3% | 5 ms | 0.0 | 46.3 | 0.40 |
 | A-w64-p: WAP, 64 requests per peer, every aggregator publishes | 377 / 774 / 986 | 0.0% | 0.0% | 1,378 | 94 / 7 / 567 | 2,851 | 14.0% | 12 ms | 0.4% | 25.6 | 4,784 | 11.8% | 6 ms | 2.2 | 55.1 | 0.37 |
 | B32: WAP + EC | 880 / 1,133 / 1,299 | 0.0% | 0.0% | 2,488 | 169 / 41 / 815 | 3,441 | 16.9% | 37 ms | 0.1% | 181.8 | 4,379 | 10.8% | 6 ms | 0.0 | 38.6 | 0.35 |
 | B32-a2: WAP + EC, announce to 2 per round | 898 / 1,221 / 1,318 | 0.0% | 0.0% | 766 | 52 / 39 / 924 | 3,247 | 16.0% | 44 ms | 1.2% | 18.2 | 4,028 | 9.9% | 5 ms | 0.0 | 12.9 | 0.42 |
@@ -103,6 +117,7 @@ It is not the time a packet waits: netem also holds the packets it delays.
 | B32-w64: WAP + EC, 64 requests per peer | 352 / 712 / 876 | 0.0% | 0.0% | 685 | 47 / 3 / 163 | 2,285 | 11.2% | 14 ms | 0.4% | 19.4 | 3,491 | 8.6% | 4 ms | 0.4 | 10.1 | 0.33 |
 | B32-a2-s2: WAP + EC, announce to 2 per round, 2 spare requests | 652 / 928 / 1,120 | 0.0% | 0.0% | 579 | 39 / 36 / 850 | 3,029 | 14.9% | 26 ms | 0.7% | 10.6 | 3,813 | 9.4% | 4 ms | 0.0 | 3.3 | 0.39 |
 | B32-a2-w64: WAP + EC, announce to 2 per round, 64 requests per peer | 495 / 903 / 1,076 | 0.0% | 0.0% | 454 | 31 / 4 / 649 | 2,811 | 13.8% | 33 ms | 0.7% | 14.9 | 3,537 | 8.7% | 4 ms | 0.0 | 8.9 | 0.36 |
+| B32-a6-w4: WAP + EC, announce to 6 per round, 4 requests per peer | 518 / 937 / 1,023 | 0.0% | 0.0% | 812 | 55 / 10 / 587 | 2,837 | 13.9% | 41 ms | 0.5% | 42.7 | 3,685 | 9.1% | 4 ms | 0.6 | 15.1 | 0.40 |
 | B32-w4-p: WAP + EC, 4 requests per peer, every aggregator publishes | 410 / 801 / 968 | 0.0% | 0.0% | 1,562 | 106 / 16 / 617 | 3,073 | 15.1% | 14 ms | 0.3% | 29.9 | 4,738 | 11.6% | 8 ms | 10.7 | 9.3 | 0.41 |
 | C: Pushes | 1,498 / 1,760 / 1,932 | 0.0% | 0.0% | 3,967 | 270 / 49 / 2,275 | 4,843 | 23.8% | 72 ms | 1.2% | 232.6 | 7,124 | 17.5% | 32 ms | 39.4 | 143.1 | 0.39 |
 | C-a2: Pushes, announce to 2 per round | 1,671 / 1,983 / 2,092 | 0.0% | 0.0% | 1,271 | 86 / 51 / 2,736 | 5,092 | 25.0% | 88 ms | 2.6% | 207.3 | 6,753 | 16.6% | 27 ms | 11.4 | 208.6 | 0.35 |
@@ -131,6 +146,10 @@ It is not the time a packet waits: netem also holds the packets it delays.
 | A-w64: WAP, 64 requests per peer | 318 / 696 / 912 | 0.0% | 0.0% | 865 | 59 / 4 / 1,873 | 4,559 | 1.1% | n/a ms | n/a% | 0.0 | 3,764 | 0.9% | n/a ms | 0.0 | 21.1 | 0.32 |
 | A-w8: WAP, 8 requests per peer | 508 / 963 / 1,062 | 0.0% | 0.0% | 1,709 | 116 / 20 / 2,150 | 5,031 | 1.2% | n/a ms | n/a% | 0.0 | 4,173 | 1.0% | n/a ms | 0.0 | 17.2 | 0.30 |
 | A-a2-w64: WAP, announce to 2 per round, 64 requests per peer | 565 / 1,008 / 1,126 | 0.0% | 0.0% | 613 | 42 / 9 / 2,001 | 4,653 | 1.1% | n/a ms | n/a% | 0.0 | 3,985 | 1.0% | n/a ms | 0.0 | 16.9 | 0.31 |
+| A-a6-w2: WAP, announce to 6 per round, 2 requests per peer | 858 / 1,134 / 1,313 | 0.0% | 0.0% | 1,780 | 121 / 52 / 2,496 | 5,478 | 1.3% | n/a ms | n/a% | 0.0 | 4,553 | 1.1% | n/a ms | 0.0 | 31.9 | 0.31 |
+| A-a6-w4: WAP, announce to 6 per round, 4 requests per peer | 726 / 1,052 / 1,173 | 0.0% | 0.0% | 1,389 | 94 / 28 / 2,286 | 5,081 | 1.2% | n/a ms | n/a% | 0.0 | 4,273 | 1.0% | n/a ms | 0.0 | 31.3 | 0.34 |
+| A-a6-w64: WAP, announce to 6 per round, 64 requests per peer | 388 / 832 / 990 | 0.0% | 0.0% | 776 | 53 / 6 / 1,836 | 4,542 | 1.1% | n/a ms | n/a% | 0.0 | 3,862 | 0.9% | n/a ms | 0.0 | 17.1 | 0.31 |
+| A-a6-w8: WAP, announce to 6 per round, 8 requests per peer | 540 / 1,004 / 1,086 | 0.0% | 0.0% | 1,158 | 79 / 17 / 2,116 | 4,870 | 1.2% | n/a ms | n/a% | 0.0 | 4,100 | 1.0% | n/a ms | 0.0 | 20.1 | 0.34 |
 | A-w64-p: WAP, 64 requests per peer, every aggregator publishes | 312 / 648 / 824 | 0.0% | 0.0% | 1,321 | 90 / 6 / 3,084 | 5,959 | 1.5% | n/a ms | n/a% | 0.0 | 4,665 | 1.1% | n/a ms | 0.0 | 15.0 | 0.29 |
 | B32: WAP + EC | 618 / 1,015 / 1,116 | 0.0% | 0.0% | 1,986 | 135 / 37 / 1,924 | 4,951 | 1.2% | n/a ms | n/a% | 0.0 | 4,233 | 1.0% | n/a ms | 0.0 | 12.1 | 0.32 |
 | B32-a2: WAP + EC, announce to 2 per round | 604 / 1,114 / 1,202 | 0.0% | 0.0% | 681 | 46 / 36 / 1,777 | 4,529 | 1.1% | n/a ms | n/a% | 0.0 | 3,993 | 1.0% | n/a ms | 0.0 | 5.0 | 0.37 |
@@ -141,6 +160,7 @@ It is not the time a packet waits: netem also holds the packets it delays.
 | B32-w64: WAP + EC, 64 requests per peer | 304 / 607 / 722 | 0.0% | 0.0% | 683 | 46 / 2 / 1,567 | 4,215 | 1.0% | n/a ms | n/a% | 0.0 | 3,511 | 0.9% | n/a ms | 0.0 | 1.2 | 0.29 |
 | B32-a2-s2: WAP + EC, announce to 2 per round, 2 spare requests | 486 / 787 / 931 | 0.0% | 0.0% | 524 | 36 / 34 / 1,649 | 4,383 | 1.1% | n/a ms | n/a% | 0.0 | 3,859 | 0.9% | n/a ms | 0.0 | 0.5 | 0.34 |
 | B32-a2-w64: WAP + EC, announce to 2 per round, 64 requests per peer | 412 / 816 / 999 | 0.0% | 0.0% | 434 | 30 / 4 / 1,460 | 4,157 | 1.0% | n/a ms | n/a% | 0.0 | 3,630 | 0.9% | n/a ms | 0.0 | 4.5 | 0.27 |
+| B32-a6-w4: WAP + EC, announce to 6 per round, 4 requests per peer | 369 / 842 / 967 | 0.0% | 0.0% | 711 | 48 / 9 / 1,504 | 4,201 | 1.0% | n/a ms | n/a% | 0.0 | 3,616 | 0.9% | n/a ms | 0.0 | 4.8 | 0.36 |
 | B32-w4-p: WAP + EC, 4 requests per peer, every aggregator publishes | 287 / 540 / 830 | 0.0% | 0.0% | 1,484 | 101 / 15 / 2,585 | 5,589 | 1.4% | n/a ms | n/a% | 0.0 | 4,515 | 1.1% | n/a ms | 0.0 | 1.3 | 0.28 |
 | C: Pushes | 520 / 964 / 1,171 | 0.0% | 0.0% | 2,329 | 158 / 47 / 4,506 | 7,706 | 1.9% | n/a ms | n/a% | 0.0 | 6,347 | 1.6% | n/a ms | 0.0 | 2.1 | 0.30 |
 | C-a2: Pushes, announce to 2 per round | 651 / 1,080 / 1,403 | 0.0% | 0.0% | 796 | 54 / 46 / 4,542 | 7,559 | 1.9% | n/a ms | n/a% | 0.0 | 6,388 | 1.6% | n/a ms | 0.0 | 1.1 | 0.33 |
@@ -169,6 +189,10 @@ It is not the time a packet waits: netem also holds the packets it delays.
 | A-w64: WAP, 64 requests per peer | 379 / 969 / 1,242 | 0.0% | 0.0% | 916 | 62 / 4 / 1,371 | 3,864 | 7.3% | 400 ms | 6.2% | 9.6 | 3,859 | 5.2% | 62 ms | 9.0 | 75.1 | 0.34 |
 | A-w8: WAP, 8 requests per peer | 677 / 1,396 / 1,701 | 0.0% | 0.0% | 1,751 | 119 / 23 / 1,658 | 4,321 | 8.7% | 294 ms | 5.9% | 109.2 | 4,307 | 6.0% | 71 ms | 20.4 | 100.8 | 0.40 |
 | A-a2-w64: WAP, announce to 2 per round, 64 requests per peer | 616 / 1,159 / 1,377 | 0.0% | 0.0% | 633 | 43 / 10 / 1,594 | 4,032 | 8.5% | 289 ms | 7.3% | 24.7 | 4,028 | 5.3% | 72 ms | 1.4 | 56.2 | 0.36 |
+| A-a6-w2: WAP, announce to 6 per round, 2 requests per peer | 941 / 2,334 / 2,613 | 0.0% | 0.0% | 1,920 | 131 / 62 / 2,008 | 4,783 | 9.8% | 198 ms | 6.5% | 186.3 | 4,773 | 6.9% | 100 ms | 12.0 | 227.9 | 0.32 |
+| A-a6-w4: WAP, announce to 6 per round, 4 requests per peer | 845 / 1,753 / 2,121 | 0.0% | 0.0% | 1,487 | 101 / 32 / 1,822 | 4,470 | 9.5% | 185 ms | 7.3% | 131.5 | 4,462 | 6.3% | 69 ms | 8.7 | 167.0 | 0.40 |
+| A-a6-w64: WAP, announce to 6 per round, 64 requests per peer | 458 / 1,003 / 1,227 | 0.0% | 0.0% | 823 | 56 / 6 / 1,415 | 3,926 | 8.2% | 335 ms | 7.7% | 19.9 | 3,923 | 5.2% | 49 ms | 4.2 | 60.4 | 0.34 |
+| A-a6-w8: WAP, announce to 6 per round, 8 requests per peer | 670 / 1,367 / 1,660 | 0.0% | 0.0% | 1,232 | 84 / 19 / 1,670 | 4,226 | 8.8% | 221 ms | 7.0% | 78.1 | 4,221 | 5.8% | 76 ms | 5.8 | 93.5 | 0.37 |
 | A-w64-p: WAP, 64 requests per peer, every aggregator publishes | 373 / 1,192 / 1,584 | 0.0% | 0.0% | 1,437 | 98 / 7 / 2,255 | 4,924 | 8.4% | 371 ms | 6.1% | 7.7 | 4,897 | 7.1% | 95 ms | 24.2 | 151.9 | 0.35 |
 | B32: WAP + EC | 819 / 1,528 / 1,702 | 0.0% | 0.0% | 2,075 | 141 / 40 / 1,512 | 4,344 | 9.3% | 235 ms | 6.6% | 204.3 | 4,341 | 5.9% | 55 ms | 5.2 | 66.5 | 0.33 |
 | B32-a2: WAP + EC, announce to 2 per round | 750 / 1,359 / 1,483 | 0.0% | 0.0% | 731 | 50 / 38 / 1,432 | 4,013 | 9.0% | 284 ms | 7.5% | 52.4 | 4,013 | 5.2% | 47 ms | 0.6 | 28.9 | 0.41 |
@@ -179,6 +203,7 @@ It is not the time a packet waits: netem also holds the packets it delays.
 | B32-w64: WAP + EC, 64 requests per peer | 347 / 825 / 1,030 | 0.0% | 0.0% | 727 | 49 / 3 / 1,126 | 3,572 | 7.0% | 428 ms | 6.4% | 8.5 | 3,565 | 4.8% | 58 ms | 9.8 | 17.0 | 0.32 |
 | B32-a2-s2: WAP + EC, announce to 2 per round, 2 spare requests | 584 / 1,309 / 1,422 | 0.0% | 0.0% | 567 | 39 / 36 / 1,332 | 3,875 | 8.8% | 206 ms | 7.2% | 51.0 | 3,875 | 5.0% | 41 ms | 0.4 | 24.9 | 0.36 |
 | B32-a2-w64: WAP + EC, announce to 2 per round, 64 requests per peer | 461 / 946 / 1,143 | 0.0% | 0.0% | 445 | 30 / 4 / 1,159 | 3,650 | 8.0% | 320 ms | 8.6% | 21.0 | 3,648 | 4.8% | 62 ms | 1.5 | 13.4 | 0.32 |
+| B32-a6-w4: WAP + EC, announce to 6 per round, 4 requests per peer | 434 / 968 / 1,145 | 0.0% | 0.0% | 760 | 52 / 9 / 1,173 | 3,668 | 7.8% | 313 ms | 6.3% | 36.2 | 3,664 | 4.8% | 43 ms | 6.5 | 17.7 | 0.38 |
 | B32-w4-p: WAP + EC, 4 requests per peer, every aggregator publishes | 364 / 967 / 1,344 | 0.0% | 0.0% | 1,565 | 106 / 16 / 1,917 | 4,686 | 8.3% | 366 ms | 4.8% | 20.5 | 4,663 | 6.4% | 88 ms | 34.4 | 29.9 | 0.32 |
 | C: Pushes | 625 / 4,076 / 4,475 | 0.4% | 0.0% | 3,110 | 211 / 54 / 3,707 | 6,696 | 14.3% | 334 ms | 24.1% | 156.1 | 6,685 | 9.5% | 127 ms | 10.9 | 144.0 | 0.34 |
 | C-a2: Pushes, announce to 2 per round | 792 / 4,249 / 4,634 | 1.0% | 0.0% | 1,085 | 74 / 56 / 3,829 | 6,599 | 14.0% | 360 ms | 22.4% | 122.7 | 6,592 | 9.0% | 124 ms | 5.6 | 185.5 | 0.35 |
@@ -204,6 +229,10 @@ the kernel counts them, and the samples carry whole seconds, so a second is appr
 | A-w64: WAP, 64 requests per peer | 460 (1%) | 718 (2%) | 322 (0%) | 117 (0%) | 75 (0%) | 73 (0%) | 93 (1%) | 1,516 (1%) | 1,423 (0%) | 150 (0%) | 85 (0%) | 74 (0%) |
 | A-w8: WAP, 8 requests per peer | 515 (0%) | 681 (0%) | 323 (0%) | 136 (0%) | 84 (0%) | 76 (0%) | 90 (0%) | 1,700 (19%) | 2,685 (10%) | 540 (0%) | 91 (0%) | 71 (0%) |
 | A-a2-w64: WAP, announce to 2 per round, 64 requests per peer | 545 (0%) | 703 (1%) | 328 (0%) | 142 (0%) | 82 (0%) | 83 (0%) | 99 (0%) | 833 (10%) | 1,831 (3%) | 251 (0%) | 77 (0%) | 81 (0%) |
+| A-a6-w2: WAP, announce to 6 per round, 2 requests per peer | 552 (0%) | 673 (0%) | 229 (0%) | 93 (0%) | 75 (0%) | 75 (0%) | 90 (0%) | 1,414 (34%) | 2,792 (22%) | 1,742 (0%) | 475 (0%) | 89 (0%) |
+| A-a6-w4: WAP, announce to 6 per round, 4 requests per peer | 570 (0%) | 661 (0%) | 256 (0%) | 113 (0%) | 85 (0%) | 80 (0%) | 99 (0%) | 1,377 (31%) | 2,535 (13%) | 1,087 (0%) | 178 (0%) | 82 (0%) |
+| A-a6-w64: WAP, announce to 6 per round, 64 requests per peer | 509 (1%) | 741 (2%) | 386 (0%) | 113 (0%) | 75 (0%) | 74 (0%) | 96 (1%) | 1,214 (5%) | 1,588 (1%) | 148 (0%) | 77 (0%) | 75 (0%) |
+| A-a6-w8: WAP, announce to 6 per round, 8 requests per peer | 528 (0%) | 685 (0%) | 319 (0%) | 124 (0%) | 75 (0%) | 74 (0%) | 91 (0%) | 1,294 (24%) | 2,342 (6%) | 473 (0%) | 79 (0%) | 74 (0%) |
 | A-w64-p: WAP, 64 requests per peer, every aggregator publishes | 484 (1%) | 737 (2%) | 375 (0%) | 125 (0%) | 76 (0%) | 71 (0%) | 87 (0%) | 1,529 (0%) | 2,324 (0%) | 1,154 (0%) | 160 (0%) | 79 (0%) |
 | B32: WAP + EC | 552 (0%) | 674 (0%) | 304 (0%) | 127 (0%) | 80 (0%) | 76 (0%) | 97 (0%) | 2,097 (33%) | 2,859 (17%) | 737 (0%) | 89 (0%) | 76 (0%) |
 | B32-a2: WAP + EC, announce to 2 per round | 550 (0%) | 703 (0%) | 316 (0%) | 128 (0%) | 83 (0%) | 81 (0%) | 96 (0%) | 1,067 (16%) | 2,449 (6%) | 384 (0%) | 79 (0%) | 77 (0%) |
@@ -214,6 +243,7 @@ the kernel counts them, and the samples carry whole seconds, so a second is appr
 | B32-w64: WAP + EC, 64 requests per peer | 475 (1%) | 737 (2%) | 340 (0%) | 122 (0%) | 77 (0%) | 76 (0%) | 98 (0%) | 1,476 (1%) | 1,025 (0%) | 94 (0%) | 77 (0%) | 76 (0%) |
 | B32-a2-s2: WAP + EC, announce to 2 per round, 2 spare requests | 524 (0%) | 712 (0%) | 342 (0%) | 132 (0%) | 83 (0%) | 80 (0%) | 98 (0%) | 1,095 (19%) | 2,232 (6%) | 282 (0%) | 82 (0%) | 83 (0%) |
 | B32-a2-w64: WAP + EC, announce to 2 per round, 64 requests per peer | 539 (1%) | 761 (3%) | 353 (0%) | 141 (0%) | 69 (0%) | 67 (0%) | 88 (0%) | 986 (7%) | 1,173 (2%) | 91 (0%) | 68 (0%) | 69 (0%) |
+| B32-a6-w4: WAP + EC, announce to 6 per round, 4 requests per peer | 516 (1%) | 737 (1%) | 295 (0%) | 107 (0%) | 76 (0%) | 75 (0%) | 89 (0%) | 1,267 (13%) | 1,425 (1%) | 153 (3%) | 77 (0%) | 75 (0%) |
 | B32-w4-p: WAP + EC, 4 requests per peer, every aggregator publishes | 478 (0%) | 650 (1%) | 323 (0%) | 126 (0%) | 78 (0%) | 75 (0%) | 93 (0%) | 1,636 (4%) | 2,531 (1%) | 612 (0%) | 79 (0%) | 76 (0%) |
 | C: Pushes | 856 (0%) | 790 (1%) | 376 (0%) | 139 (0%) | 76 (0%) | 73 (0%) | 93 (1%) | 751 (39%) | 1,298 (19%) | 1,332 (14%) | 1,083 (5%) | 1,076 (1%) |
 | C-a2: Pushes, announce to 2 per round | 823 (0%) | 765 (0%) | 281 (0%) | 110 (0%) | 73 (0%) | 73 (0%) | 91 (1%) | 686 (37%) | 1,220 (16%) | 1,098 (10%) | 1,013 (4%) | 1,075 (1%) |
@@ -254,6 +284,18 @@ aggregator published. A plain proof needs all 64 chunks, a coded one any 32, and
 | A-a2-w64: WAP, announce to 2 per round, 64 requests per peer | Small | 92 | 393 | 540 | 685 | 780 | 940 | 940 |
 | A-a2-w64: WAP, announce to 2 per round, 64 requests per peer | Large | 73 | 286 | 378 | 476 | 539 | 653 | 653 |
 | A-a2-w64: WAP, announce to 2 per round, 64 requests per peer | Supernode | 63 | 244 | 330 | 411 | 469 | 573 | 573 |
+| A-a6-w2: WAP, announce to 6 per round, 2 requests per peer | Small | 92 | 404 | 836 | 1,324 | 1,580 | 2,135 | 2,135 |
+| A-a6-w2: WAP, announce to 6 per round, 2 requests per peer | Large | 73 | 283 | 451 | 586 | 688 | 1,025 | 1,025 |
+| A-a6-w2: WAP, announce to 6 per round, 2 requests per peer | Supernode | 63 | 196 | 281 | 388 | 463 | 868 | 868 |
+| A-a6-w4: WAP, announce to 6 per round, 4 requests per peer | Small | 92 | 373 | 564 | 894 | 1,115 | 1,588 | 1,588 |
+| A-a6-w4: WAP, announce to 6 per round, 4 requests per peer | Large | 72 | 251 | 371 | 502 | 581 | 922 | 922 |
+| A-a6-w4: WAP, announce to 6 per round, 4 requests per peer | Supernode | 63 | 179 | 257 | 335 | 403 | 739 | 739 |
+| A-a6-w64: WAP, announce to 6 per round, 64 requests per peer | Small | 94 | 373 | 497 | 645 | 736 | 834 | 834 |
+| A-a6-w64: WAP, announce to 6 per round, 64 requests per peer | Large | 74 | 252 | 321 | 386 | 418 | 474 | 474 |
+| A-a6-w64: WAP, announce to 6 per round, 64 requests per peer | Supernode | 63 | 195 | 270 | 320 | 343 | 392 | 392 |
+| A-a6-w8: WAP, announce to 6 per round, 8 requests per peer | Small | 93 | 349 | 502 | 721 | 891 | 1,221 | 1,221 |
+| A-a6-w8: WAP, announce to 6 per round, 8 requests per peer | Large | 74 | 232 | 311 | 422 | 510 | 787 | 787 |
+| A-a6-w8: WAP, announce to 6 per round, 8 requests per peer | Supernode | 64 | 177 | 256 | 322 | 381 | 548 | 548 |
 | A-w64-p: WAP, 64 requests per peer, every aggregator publishes | Small | 95 | 371 | 530 | 693 | 786 | 890 | 890 |
 | A-w64-p: WAP, 64 requests per peer, every aggregator publishes | Large | 75 | 245 | 301 | 339 | 355 | 376 | 376 |
 | A-w64-p: WAP, 64 requests per peer, every aggregator publishes | Supernode | 63 | 191 | 260 | 287 | 298 | 312 | 312 |
@@ -284,6 +326,9 @@ aggregator published. A plain proof needs all 64 chunks, a coded one any 32, and
 | B32-a2-w64: WAP + EC, announce to 2 per round, 64 requests per peer | Small | 95 | 455 | 711 |  |  |  | 711 |
 | B32-a2-w64: WAP + EC, announce to 2 per round, 64 requests per peer | Large | 73 | 309 | 494 |  |  |  | 495 |
 | B32-a2-w64: WAP + EC, announce to 2 per round, 64 requests per peer | Supernode | 64 | 258 | 413 |  |  |  | 414 |
+| B32-a6-w4: WAP + EC, announce to 6 per round, 4 requests per peer | Small | 100 | 448 | 839 |  |  |  | 839 |
+| B32-a6-w4: WAP + EC, announce to 6 per round, 4 requests per peer | Large | 76 | 282 | 517 |  |  |  | 517 |
+| B32-a6-w4: WAP + EC, announce to 6 per round, 4 requests per peer | Supernode | 67 | 193 | 370 |  |  |  | 371 |
 | B32-w4-p: WAP + EC, 4 requests per peer, every aggregator publishes | Small | 103 | 483 | 824 |  |  |  | 824 |
 | B32-w4-p: WAP + EC, 4 requests per peer, every aggregator publishes | Large | 75 | 230 | 410 |  |  |  | 411 |
 | B32-w4-p: WAP + EC, 4 requests per peer, every aggregator publishes | Supernode | 63 | 172 | 286 |  |  |  | 287 |
@@ -446,6 +491,10 @@ Median time to hold a verified aggregate, ms, by node class.
 | A-w64: WAP, 64 requests per peer | run2 | 831 | 386 | 317 | 381 |
 | A-w8: WAP, 8 requests per peer | run1 | 1,221 | 728 | 508 | 677 |
 | A-a2-w64: WAP, announce to 2 per round, 64 requests per peer | run1 | 937 | 648 | 565 | 616 |
+| A-a6-w2: WAP, announce to 6 per round, 2 requests per peer | run1 | 2,135 | 1,012 | 858 | 941 |
+| A-a6-w4: WAP, announce to 6 per round, 4 requests per peer | run1 | 1,588 | 908 | 726 | 845 |
+| A-a6-w64: WAP, announce to 6 per round, 64 requests per peer | run1 | 831 | 474 | 388 | 458 |
+| A-a6-w8: WAP, announce to 6 per round, 8 requests per peer | run1 | 1,219 | 773 | 540 | 670 |
 | A-w64-p: WAP, 64 requests per peer, every aggregator publishes | run1 | 887 | 377 | 312 | 373 |
 | B32: WAP + EC | run1 | 1,470 | 871 | 589 | 815 |
 | B32: WAP + EC | run2 | 1,457 | 885 | 646 | 828 |
@@ -465,6 +514,7 @@ Median time to hold a verified aggregate, ms, by node class.
 | B32-w64: WAP + EC, 64 requests per peer | run2 | 727 | 352 | 305 | 346 |
 | B32-a2-s2: WAP + EC, announce to 2 per round, 2 spare requests | run1 | 1,252 | 652 | 486 | 584 |
 | B32-a2-w64: WAP + EC, announce to 2 per round, 64 requests per peer | run1 | 709 | 495 | 412 | 461 |
+| B32-a6-w4: WAP + EC, announce to 6 per round, 4 requests per peer | run1 | 838 | 518 | 369 | 434 |
 | B32-w4-p: WAP + EC, 4 requests per peer, every aggregator publishes | run1 | 825 | 410 | 287 | 364 |
 | C: Pushes | run1 | 3,900 | 1,498 | 520 | 625 |
 | C-a2: Pushes, announce to 2 per round | run1 | 4,048 | 1,671 | 651 | 792 |
