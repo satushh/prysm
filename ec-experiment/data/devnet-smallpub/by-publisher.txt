@@ -1,0 +1,16 @@
+arm          publisher  first aggregates    half     95%  last node: median     95%  never
+A-a6         small                   141    1.91    3.78               3.66    5.43      0
+A-a6         large                    12    0.91    3.49               3.44    5.20      0
+A-a6         super                   359    0.89    3.57               3.79    5.84      0
+A-a6-w2      small                   133    1.95    3.82               3.65    5.95      0
+A-a6-w2      large                    11    0.90    3.42               3.74    5.68      0
+A-a6-w2      super                   366    0.78    3.06               3.40    4.89      0
+A-a6-w4      small                   139    1.87    3.75               3.53    5.50      0
+A-a6-w4      large                    11    0.78    2.94               3.14    5.39      0
+A-a6-w4      super                   357    0.60    2.62               2.93    4.12      0
+A-a6-w8      small                   136    1.80    3.75               3.21    5.71      0
+A-a6-w8      large                    17    0.66    2.39               2.63    5.02      0
+A-a6-w8      super                   354    0.53    2.14               2.36    3.86      0
+A-a6-w64     small                   152    1.88    3.74               3.62    5.37      0
+A-a6-w64     large                    12    0.86    2.60               2.77    3.27      0
+A-a6-w64     super                   348    0.44    2.00               2.25    3.34      0

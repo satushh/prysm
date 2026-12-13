@@ -17,7 +17,7 @@ The devnet problem to reproduce is the one the cap was proposed for: uplink cong
 ## What the devnets are
 
 From `ethpandaops/pq-devnets` (`md/pq-devnet-3.md`, `md/pq-devnet-4.md`, `network-configs/devnet-3/metadata/config.yaml`,
-`ansible/inventories/devnet-3/group_vars/all/traffic_control.yaml`, `terraform/devnet-2/nodes.tf`), from the shaper
+`ansible/inventories/devnet-4/group_vars/all/traffic_control.yaml`, `terraform/devnet-2/nodes.tf`), from the shaper
 they run, `ethpandaops/brakebear` (`internal/uplink/render.go`, `internal/uplink/config.go`), and from the EIP.
 
 | | pq-devnet-2, 3 and 4 (same hosts, only the transport differs) |
@@ -172,8 +172,8 @@ coding, and from both.
 8. **What the shaper itself does**: without its jitter, and with a queue ten times as long.
 9. **Second runs** of steps 3 and 5 to 7.
 11. **Not every node linked**: 8 peers per node, at the rates and proofs of 19, so that only the links change.
-10. **Report**: `REPORT-devnet.md`, with the tables and one figure. Its tables are generated: the prose around
-    them is not, so a number that moves with a new run has to be moved by hand.
+10. **Report**: `REPORT-devnet.md`. Up to commit `c13f636a1a` it was a long report with generated tables. Since
+    2026-12-13 it is a short one, written by hand: a number that moves with a new run has to be moved by hand.
 
 ## To confirm with the devnet
 
